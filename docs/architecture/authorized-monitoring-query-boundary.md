@@ -1,6 +1,6 @@
 # Authorized Monitoring Query Boundary
 
-Status: core client SPI implemented; embed routing, transport adapter, and server gateway remain unimplemented.
+Status: core client SPI and dashboard/embed routing implemented; HTTP transport adapter and server gateway remain unimplemented.
 
 This document defines the smallest Tarsius-owned boundary between Flutter
 presentation and telemetry backends. It is intentionally independent of
@@ -127,10 +127,11 @@ Recommended configuration modes:
   never silently fall back from a denied remote request to a less-protected
   direct backend.
 
-The two modes should be mutually exclusive by default. Preserve the existing
-local mode and avoid breaking current embedders when adding the remote mode.
-The Alhambra adapter should simply pass through the host-authorized embed
-configuration; it must not own authentication or authorization policy.
+The embed now accepts a host-supplied query client. Dashboard metrics, logs and traces providers route through it when present; otherwise they retain the existing local provider path. Explicit QuerySpec provider IDs are forwarded, while implicit primary-provider selection remains null for server-side resolution. Remote failures propagate and never fall back to direct local provider URLs.
+
+Operational-event queries remain backed by the configured local EventStore. Local provider configurations remain available for local mode and provider health/administration UI; they are not used as a fallback for remote signal queries. The Alhambra adapter can pass the query client through AopEmbedConfig without owning authentication or authorization.
+
+The current hybrid capability is remote metrics/logs/traces plus a local operational-event store. It does not implement remote/local failover or remote event querying.
 
 ## Explicit non-goals
 
@@ -154,10 +155,13 @@ Those require separate contracts and threat-model reviews.
 3. Add negative tests for cross-organization, cross-application,
    cross-environment, unauthorized provider IDs, expired sessions, and
    query-budget violations.
-4. Adapt the embed data-loading layer to use either the remote client or the
-   existing local providers, with explicit mutually exclusive configuration.
-5. Verify no production Flutter build contains backend credentials.
-6. Keep local/demo mode operational and run the complete package CI matrix.
+4. Add authenticated HTTP transport with session lifecycle, safe serialization,
+   timeouts, response bounds and redacted errors.
+5. Add server-side gateway and negative authorization/query-budget tests.
+6. Extend remote query support to operational events and define durable event
+   ingestion separately.
+7. Verify no production Flutter build contains backend credentials.
+8. Keep local/demo mode operational and run the complete package CI matrix.
 
 Until those steps are implemented and tested, Tarsius must not claim to have a
 production-secure BFF or multi-tenant query authorization boundary.
