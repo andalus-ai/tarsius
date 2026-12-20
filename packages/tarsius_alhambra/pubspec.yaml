@@ -13,7 +13,7 @@ dependencies:
   alhambra_plugin_api:
     git:
       url: https://github.com/andalus-ai/alhambra.git
-      ref: main
+      ref: 8d503f6c70d42247e6cc20a00b551e8d4b8c07b2
       path: packages/alhambra_plugin_api
   tarsius_embed:
     path: ../tarsius_embed
