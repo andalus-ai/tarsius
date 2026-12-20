@@ -12,3 +12,5 @@ dependencies:
     path: ../tarsius_gateway
 dev_dependencies:
   test: ^1.25.0
+  tarsius_providers:
+    path: ../tarsius_providers
