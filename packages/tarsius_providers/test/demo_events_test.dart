@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:test/test.dart';
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_providers/tarsius_providers.dart';
@@ -92,7 +94,7 @@ void main() {
     for (var second = 0; second < 500; second++) {
       final time = DateTime.utc(2026, 12, 21).add(Duration(seconds: second));
       balanced.addAll(
-        demoEventsAt(time, mathRandom(second),
+        demoEventsAt(time, math.Random(second),
             config: const DemoSeedConfig(
               environments: ['production'],
               scenario: DemoScenario.balanced,
@@ -114,21 +116,4 @@ void main() {
         .length;
     expect(incidentFailures, greaterThan(balancedFailures));
   });
-}
-
-dynamic mathRandom(int seed) => _SeededRandom(seed);
-
-class _SeededRandom implements Random {
-  _SeededRandom(this.seed);
-  final int seed;
-  @override
-  bool nextBool() => nextInt(2) == 0;
-  @override
-  double nextDouble() => nextInt(1 << 24) / (1 << 24);
-  @override
-  int nextInt(int max) {
-    _state = (_state * 1103515245 + 12345 + seed) & 0x7fffffff;
-    return _state % max;
-  }
-  int _state = 1;
 }
