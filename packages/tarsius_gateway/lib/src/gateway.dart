@@ -45,7 +45,7 @@ class GatewayAuditRecord {
 class GatewayPolicy {
   const GatewayPolicy({
     this.maxRange = const Duration(days: 7),
-    this.maxMetricsStep = const Duration(seconds: 5),
+    this.minMetricsStep = const Duration(seconds: 5),
     this.maxLogsLimit = 1000,
     this.maxTracesLimit = 500,
     this.requestTimeout = const Duration(seconds: 20),
