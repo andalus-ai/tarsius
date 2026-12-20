@@ -138,7 +138,7 @@ OAuth2IntrospectionAuthenticator _auth(
   clock: () => now,
 );
 
-class _Directory implements OidcPrincipalDirectory {
+class _Directory implements GatewayPrincipalDirectory {
   _Directory(this.principal);
   final Principal? principal;
   String? issuer;
