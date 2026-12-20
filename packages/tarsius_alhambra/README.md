@@ -4,6 +4,14 @@ A small compiled-plugin adapter that contributes the existing Tarsius embedded d
 
 ## Host composition
 
+Import the adapter and the Tarsius domain types used by the host configuration:
+
+```dart
+import 'package:tarsius_alhambra/tarsius_alhambra.dart';
+import 'package:tarsius_core/tarsius_core.dart';
+```
+
+
 The host owns plugin construction, startup/shutdown, authentication, authorization and the monitoring configuration. Register the plugin through the same compiled-plugin lifecycle used by the Alhambra Plugin Host Starter.
 
 ```dart
