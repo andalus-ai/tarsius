@@ -14,6 +14,8 @@ on:
       - 'packages/tarsius_core/**'
       - 'packages/tarsius_dashboard/**'
       - 'packages/tarsius_embed/**'
+      - 'packages/tarsius_http_client/**'
+      - 'packages/tarsius_gateway/**'
       - '.github/workflows/tarsius-query-client.yml'
 
 jobs:
