@@ -27,6 +27,7 @@ dependencies:
     path: ../../packages/tarsius_persistence
   tarsius_embed:
     path: ../../packages/tarsius_embed
+  flutter_secure_storage: ^11.2.0
 # Tenun is git-hosted and itself requires a hosted tenun_core: override both
 # at the root so the resolver uses the git versions everywhere.
 dependency_overrides:

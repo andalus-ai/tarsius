@@ -45,15 +45,7 @@ Browser clients need CORS enabled on those backends (or route through a gateway)
 In production, point providers at your Observability API/BFF rather than the
 telemetry backends directly, so credentials never reach the client.
 
-## Embedding in Gamelan
-```dart
-static const _config = AopEmbedConfig(
-  scope: AopScope(organizationId: 'acme', applicationId: 'gamelan', environmentId: 'production'),
-  providers: [ProviderConfig(id: 'prom', name: 'Prometheus', type: ProviderType.prometheus, baseUrl: 'https://obs.example.com/prom')],
-);
 
-AopEmbeddedDashboard(config: _config, dashboardId: 'service-overview', showToolbar: true)
-```
 
 ## Authentication and access control
 `tarsius_core` defines 15 permissions (`dashboard:write`, `explore:use`, `alerts:manage`, `incidents:manage`,
