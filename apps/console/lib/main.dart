@@ -27,7 +27,7 @@ Future<void> main() async {
     runApp(
       DeploymentBlockedApp(
         profileName: 'unknown',
-        issues: [error.message],
+        issues: [error.toString()],
       ),
     );
     return;
