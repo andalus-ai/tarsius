@@ -39,7 +39,7 @@ Impact: backend endpoints may be exposed; CORS is not authorization; client-held
 
 Direction: authenticated server-side query gateway; local gateway for self-hosted/hybrid; provider secrets remain server-side.
 
-A transport-neutral query SPI, dashboard/embed remote routing, a pure-Dart HTTP client adapter, and a framework-neutral server gateway application service are implemented. The gateway enforces trusted-principal RBAC checks, query bounds, scoped provider resolution, process-local concurrency limits, upstream timeouts, and redacted audit records. An optional Shelf HTTP binding now maps the HTTP client contract to the framework-neutral gateway with bounded request parsing and safe response mapping. Identity-provider adapter, secret-backed provider resolver, durable audit store, distributed quotas, and live HTTP-client integration tests remain outstanding. See [Authorized Monitoring Query Boundary](authorized-monitoring-query-boundary.md).
+A transport-neutral query SPI, dashboard/embed remote routing, a pure-Dart HTTP client adapter, and a framework-neutral server gateway application service are implemented. The gateway enforces trusted-principal RBAC checks, query bounds, scoped provider resolution, process-local concurrency limits, upstream timeouts, and redacted audit records. An optional Shelf HTTP binding now maps the HTTP client contract to the framework-neutral gateway with bounded request parsing and safe response mapping. An optional OAuth 2.0 introspection adapter now validates active status, issuer, API audience, expiry and not-before claims, then resolves issuer + subject through a trusted Tarsius principal directory. It does not implement OIDC discovery or local JWT/JWKS verification. Secret-backed provider resolver, durable audit store, distributed quotas, and live HTTP-client integration tests remain outstanding. See [Authorized Monitoring Query Boundary](authorized-monitoring-query-boundary.md).
 
 ### C. Tenant/resource model — partial
 AopScope models organization/application/environment. RoleAssignment adds optional organization/application/environment scoping. No complete first-class tenant, deployment, service, component or resource registry exists in the inspected core model.
@@ -78,10 +78,10 @@ The persistence package binds local state through key-value storage and debounce
 
 Direction: preserve local mode; add remote repository interfaces/adapters, optimistic concurrency/versioning, schema migrations, conflict behavior, secret references, backup/restore and audit.
 
-### J. Authentication/authorization — partial/client-side
-Useful scoped permission concepts and auth providers exist. Client checks cannot prevent direct backend access. Production hosts must supply an explicit authorization policy, and the server must authorize every query independently.
+### J. Authentication/authorization — partial, server adapter added
+Useful scoped permission concepts and client auth providers exist. The gateway now has an optional OAuth 2.0 introspection adapter. It delegates token cryptographic validation and revocation status to the authorization server, checks issuer/audience/time claims, and maps issuer + subject to a server-owned Tarsius principal. This is not local JWT/JWKS verification or a complete OIDC login integration. Client checks cannot prevent direct backend access.
 
-Direction: server-side authorization for every API/query; OIDC/OAuth2 and service identity; deny-by-default production embedding; durable audit; session revocation/token rotation; cross-tenant negative tests.
+Direction: provider-specific OIDC discovery/JWKS adapter where required; trusted service identity; deny-by-default production embedding; durable audit; session revocation/token rotation; resource registry/grant validation; cross-tenant negative tests.
 
 ### K. Alerting/incident lifecycle — prototype, durability gaps
 The pure-Dart engine is separated from Flutter and has tests. The UI evaluates with a client-side timer and incident history is local. This is not a reliable distributed evaluator.
