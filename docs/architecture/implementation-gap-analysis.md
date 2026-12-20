@@ -39,10 +39,10 @@ Impact: backend endpoints may be exposed; CORS is not authorization; client-held
 
 Direction: authenticated server-side query gateway; local gateway for self-hosted/hybrid; provider secrets remain server-side.
 
-A proposed transport-neutral contract is documented in
-[Authorized Monitoring Query Boundary](authorized-monitoring-query-boundary.md).
-It is a design artifact only; no production query client or server gateway is
-implemented yet.
+A transport-neutral query SPI, dashboard/embed remote routing, and a pure-Dart
+HTTP client adapter are implemented. The HTTP routes/envelopes are a client
+contract only: no server gateway or trusted authorization enforcement is
+implemented yet. See [Authorized Monitoring Query Boundary](authorized-monitoring-query-boundary.md).
 
 ### C. Tenant/resource model — partial
 AopScope models organization/application/environment. RoleAssignment adds optional organization/application/environment scoping. No complete first-class tenant, deployment, service, component or resource registry exists in the inspected core model.
@@ -100,6 +100,11 @@ Direction: local data plane first, then authenticated federation. Local collecti
 GitHub Actions workflows now exist for the Alhambra adapter and its host example. Their existence does not establish that all packages are covered or that the latest runs have passed. A full repository CI matrix, dependency/release checks, and reproducible toolchain policy remain outstanding.
 
 Direction: maintain contributor rules; CI for all pure Dart and Flutter packages; format/analyze/tests/dependency checks; reproducible toolchain; web and supported desktop/mobile builds; release validation for independently consumable packages.
+
+The HTTP client package has focused request/response and failure tests and is
+included in the query-client GitHub Actions workflow. Workflow inclusion is
+not proof of a passing run; verify the run before treating the package as
+validated.
 
 ## 3. Prioritized work
 
