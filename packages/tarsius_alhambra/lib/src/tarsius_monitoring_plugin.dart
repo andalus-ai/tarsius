@@ -61,6 +61,7 @@ final class TarsiusMonitoringPlugin implements AlhambraPlugin {
         title: 'OBSERVABILITY',
         order: 70,
       ),
+      ownerId: pluginId,
     );
     context.ui.navigation.register(
       NavigationContribution(
@@ -73,5 +74,11 @@ final class TarsiusMonitoringPlugin implements AlhambraPlugin {
         contexts: navigationContexts,
       ),
     );
+  }
+
+  @override
+  Future<void> deactivate(PluginContext context) async {
+    // Alhambra's PluginManager removes all contributions owned by pluginId
+    // after this hook completes. No adapter-owned resources need disposal.
   }
 }
