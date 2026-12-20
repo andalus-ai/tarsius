@@ -24,7 +24,7 @@ void main() {
         expect(request.url, Uri.parse('https://id.example.test/introspect'));
         expect(request.headers['content-type'], contains('application/x-www-form-urlencoded'));
         expect(request.headers['authorization'], startsWith('Basic '));
-        expect(request.bodyFields['token'], 'opaque-token');
+        expect((request as http.Request).bodyFields['token'], 'opaque-token');
         return http.Response(jsonEncode({
           'active': true,
           'iss': 'https://id.example.test/',
