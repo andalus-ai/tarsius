@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_providers/tarsius_providers.dart';
 
@@ -184,6 +186,9 @@ class MonitoringQueryGateway {
     } on AccessDeniedException {
       reason = 'forbidden';
       throw GatewayException('forbidden', 403);
+    } on TimeoutException {
+      reason = 'upstream_timeout';
+      throw const GatewayException('upstream_timeout', 504);
     } on ProviderException {
       reason = 'provider_unavailable';
       throw const GatewayException('provider_unavailable', 502);
