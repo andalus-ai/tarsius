@@ -1,6 +1,6 @@
 # Authorized Monitoring Query Boundary
 
-Status: core client SPI and dashboard/embed routing implemented; HTTP transport adapter and server gateway remain unimplemented.
+Status: core client SPI, dashboard/embed routing, and Dart HTTP transport adapter implemented; server gateway remains unimplemented.
 
 This document defines the smallest Tarsius-owned boundary between Flutter
 presentation and telemetry backends. It is intentionally independent of
@@ -55,8 +55,9 @@ passed through the interface. They do not test a network transport or enforce
 authorization.
 
 This is a transport-neutral client SPI, not a server authorization API.
-Concrete HTTP clients own session attachment, refresh, serialization,
-timeouts, response-size limits, and safe error decoding. The server derives
+Concrete HTTP clients own session attachment, serialization, timeouts,
+response-size limits, and safe error decoding. The host-owned token provider
+owns refresh and secure session lifecycle. The server derives
 the actor from verified credentials; it must never trust a client-supplied
 principal, role, organization membership, or permission list.
 
@@ -106,9 +107,9 @@ The client should be able to distinguish, without exposing provider secrets:
 - unexpected server failure.
 
 Provider error bodies, credentials, internal URLs, and raw stack traces must
-not be forwarded to the Flutter client. The exact public exception hierarchy
-and wire error codes should be designed with the first transport adapter,
-rather than prematurely freezing an HTTP-specific contract in core.
+not be forwarded to the Flutter client. The Dart HTTP adapter exposes structured public error codes and status metadata
+without returning upstream response bodies. Its route and JSON envelope are a
+client contract only; no server implementation currently exists.
 
 ## Embed integration
 
@@ -133,6 +134,21 @@ Operational-event queries remain backed by the configured local EventStore. Loca
 
 The current hybrid capability is remote metrics/logs/traces plus a local operational-event store. It does not implement remote/local failover or remote event querying.
 
+## HTTP transport contract
+
+The pure-Dart adapter lives in `packages/tarsius_http_client`. It posts to
+`/api/v1/telemetry/{metrics,logs,traces}:query` using a bearer token supplied
+for each request by the host. It serializes the scope and typed query, omits a
+null provider ID for server-side primary-provider resolution, and decodes the
+normalized signal result models. It bounds response bodies, applies request
+and credential-provider timeouts, and maps failures to redacted structured
+exceptions. The host owns token refresh/storage. The package's
+`package:http` transport does not expose portable in-flight cancellation.
+
+These routes and envelopes are proposed client/server contract, not evidence
+that a compatible gateway is deployed. The server-side authorization rules
+above remain mandatory.
+
 ## Explicit non-goals
 
 This boundary does not define:
@@ -148,20 +164,15 @@ Those require separate contracts and threat-model reviews.
 
 ## Remaining acceptance criteria
 
-1. Implement an authenticated HTTP client in a separate package, with
-   serialization tests and redacted errors.
-2. Add a server-side gateway that derives identity from verified credentials
-   and authorizes every scope/provider selection.
-3. Add negative tests for cross-organization, cross-application,
+1. Implement a server-side gateway that derives identity from verified
+   credentials and authorizes every scope/provider selection.
+2. Add negative tests for cross-organization, cross-application,
    cross-environment, unauthorized provider IDs, expired sessions, and
    query-budget violations.
-4. Add authenticated HTTP transport with session lifecycle, safe serialization,
-   timeouts, response bounds and redacted errors.
-5. Add server-side gateway and negative authorization/query-budget tests.
-6. Extend remote query support to operational events and define durable event
+3. Extend remote query support to operational events and define durable event
    ingestion separately.
-7. Verify no production Flutter build contains backend credentials.
-8. Keep local/demo mode operational and run the complete package CI matrix.
+4. Verify no production Flutter build contains backend credentials.
+5. Keep local/demo mode operational and run the complete package CI matrix.
 
 Until those steps are implemented and tested, Tarsius must not claim to have a
 production-secure BFF or multi-tenant query authorization boundary.
