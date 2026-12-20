@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_providers/tarsius_providers.dart';
 
-/// Resolves an opaque bearer token to a principal from a trusted identity
+/// Resolves an access bearer token to a principal from a trusted identity
 /// system. Implementations must validate signature, issuer, audience,
 /// expiry/revocation and any required session state before returning.
 abstract interface class GatewayAuthenticator {
