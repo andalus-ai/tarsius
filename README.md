@@ -45,7 +45,23 @@ Browser clients need CORS enabled on those backends (or route through a gateway)
 In production, point providers at your Observability API/BFF rather than the
 telemetry backends directly, so credentials never reach the client.
 
-
+## Console UX
+- **Dashboard-wide time range** (chip beside the refresh controls): charts and lists follow it, with a
+  resolution that scales with the range; stat, gauge and status panels keep their short windows because
+  they show *current* values.
+- **Panel menu (⋮):** view full screen (shares the caller's providers, so it also works inside an embed),
+  **Explore** (opens the matching explorer with the query, window and scope variables pre-filled; only
+  offered where the host has explorers and the user holds `explore:use`), and copy query. The menu steps
+  aside while a dashboard is in edit mode.
+- **Stat panels** show a trend against the start of the window; status panels summarise "3 of 4 down".
+- **Refresh controls** show when data was last refreshed; scope selectors are labelled and limited to what
+  the signed-in user may open.
+- **Responsive navigation:** rail on wide screens, bottom bar for up to five sections, drawer beyond that;
+  the Alerts destination carries a live count of active incidents.
+- **Empty dashboards** offer "Add your first panel" (editors only); new dashboards no longer open blank.
+- **Theme:** system / light / dark toggle in the app bar, persisted by `tarsius_persistence`.
+- **Providers** can be edited (name, URL, token) after creation; a blank token keeps the saved one.
+- Fixed: the explorer window dropdown asserted on non-preset windows (for example a 30-minute panel).
 
 ## Authentication and access control
 `tarsius_core` defines 15 permissions (`dashboard:write`, `explore:use`, `alerts:manage`, `incidents:manage`,

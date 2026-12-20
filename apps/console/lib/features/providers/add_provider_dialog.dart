@@ -3,11 +3,18 @@ import 'package:tarsius_dashboard/tarsius_dashboard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-Future<void> showAddProviderDialog(BuildContext context, WidgetRef ref) {
-  final name = TextEditingController();
-  final url = TextEditingController(text: 'http://localhost:9090');
+/// Adds a provider, or edits [existing] (type fixed; empty token keeps the saved one).
+Future<void> showAddProviderDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  ProviderConfig? existing,
+}) {
+  final name = TextEditingController(text: existing?.name ?? '');
+  final url = TextEditingController(
+    text: existing?.baseUrl ?? 'http://localhost:9090',
+  );
   final token = TextEditingController();
-  var type = ProviderType.prometheus;
+  var type = existing?.type ?? ProviderType.prometheus;
   String? error;
 
   const defaults = {
@@ -20,7 +27,7 @@ Future<void> showAddProviderDialog(BuildContext context, WidgetRef ref) {
     context: context,
     builder: (_) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
-        title: const Text('Add provider'),
+        title: Text(existing == null ? 'Add provider' : 'Edit provider'),
         content: SizedBox(
           width: 420,
           child: Column(
@@ -33,10 +40,12 @@ Future<void> showAddProviderDialog(BuildContext context, WidgetRef ref) {
                   for (final t in defaults.keys)
                     DropdownMenuItem(value: t, child: Text(t.label)),
                 ],
-                onChanged: (t) => setState(() {
-                  type = t ?? type;
-                  url.text = defaults[type]!;
-                }),
+                onChanged: existing != null
+                    ? null
+                    : (t) => setState(() {
+                        type = t ?? type;
+                        url.text = defaults[type]!;
+                      }),
               ),
               TextField(
                 controller: name,
@@ -49,8 +58,11 @@ Future<void> showAddProviderDialog(BuildContext context, WidgetRef ref) {
               TextField(
                 controller: token,
                 obscureText: true,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Bearer token (optional)',
+                  helperText: existing?.bearerToken?.isNotEmpty == true
+                      ? 'Leave blank to keep the saved token'
+                      : null,
                 ),
               ),
               if (error != null)
@@ -85,18 +97,20 @@ Future<void> showAddProviderDialog(BuildContext context, WidgetRef ref) {
                   .read(providerConfigsProvider.notifier)
                   .upsert(
                     ProviderConfig(
-                      id: '${type.name}-${DateTime.now().millisecondsSinceEpoch}',
+                      id:
+                          existing?.id ??
+                          '${type.name}-${DateTime.now().millisecondsSinceEpoch}',
                       name: name.text.trim(),
                       type: type,
                       baseUrl: url.text.trim(),
                       bearerToken: token.text.trim().isEmpty
-                          ? null
+                          ? existing?.bearerToken
                           : token.text.trim(),
                     ),
                   );
               Navigator.pop(context);
             },
-            child: const Text('Add'),
+            child: Text(existing == null ? 'Add' : 'Save'),
           ),
         ],
       ),

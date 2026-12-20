@@ -1,5 +1,5 @@
 name: tarsius_editor
-description: Visual dashboard editor for AOP - add, edit, reorder panels with live preview and undo.
+description: Visual dashboard editor for Tarsius - add, edit, reorder panels with live preview and undo.
 version: 0.1.0
 publish_to: none
 environment:

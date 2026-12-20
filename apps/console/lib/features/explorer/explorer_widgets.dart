@@ -8,16 +8,30 @@ const explorerWindows = <(String, Duration)>[
 ];
 
 class WindowDropdown extends StatelessWidget {
-  const WindowDropdown({super.key, required this.value, required this.onChanged});
+  const WindowDropdown({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
   final Duration value;
   final ValueChanged<Duration> onChanged;
 
   @override
-  Widget build(BuildContext context) => DropdownButton<Duration>(
-        value: value,
-        items: [for (final w in explorerWindows) DropdownMenuItem(value: w.$2, child: Text(w.$1))],
-        onChanged: (v) => v == null ? null : onChanged(v),
-      );
+  Widget build(BuildContext context) {
+    // A panel can hand over a window that isn't one of the presets (e.g. 30 min);
+    // show it instead of tripping the dropdown's "value must be an item" assert.
+    final known = explorerWindows.any((w) => w.$2 == value);
+    return DropdownButton<Duration>(
+      value: value,
+      items: [
+        for (final w in explorerWindows)
+          DropdownMenuItem(value: w.$2, child: Text(w.$1)),
+        if (!known)
+          DropdownMenuItem(value: value, child: Text('${value.inMinutes} min')),
+      ],
+      onChanged: (v) => v == null ? null : onChanged(v),
+    );
+  }
 }
 
 /// Query input row shared by every explorer: [field] + window + Run.
@@ -41,28 +55,33 @@ class ExplorerBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 280, maxWidth: 760),
-            child: TextField(
-              controller: controller,
-              onSubmitted: (_) => onRun(),
-              style: const TextStyle(fontFamily: 'monospace'),
-              decoration: InputDecoration(
-                labelText: hint,
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
+    padding: const EdgeInsets.all(16),
+    child: Wrap(
+      spacing: 12,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 280, maxWidth: 760),
+          child: TextField(
+            controller: controller,
+            onSubmitted: (_) => onRun(),
+            style: const TextStyle(fontFamily: 'monospace'),
+            decoration: InputDecoration(
+              labelText: hint,
+              border: const OutlineInputBorder(),
+              isDense: true,
             ),
           ),
-          WindowDropdown(value: window, onChanged: onWindow),
-          if (extra != null) extra!,
-          FilledButton.icon(
-            onPressed: onRun,
-            icon: const Icon(Icons.play_arrow),
-            label: const Text('Run'),
-          ),
-        ]),
-      );
+        ),
+        WindowDropdown(value: window, onChanged: onWindow),
+        if (extra != null) extra!,
+        FilledButton.icon(
+          onPressed: onRun,
+          icon: const Icon(Icons.play_arrow),
+          label: const Text('Run'),
+        ),
+      ],
+    ),
+  );
 }

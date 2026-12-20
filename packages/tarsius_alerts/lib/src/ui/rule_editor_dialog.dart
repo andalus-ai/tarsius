@@ -11,7 +11,7 @@ Future<void> showRuleEditor(
   WidgetRef ref, {
   AlertRule? existing,
 }) {
-  final scope = existing?.scope ?? ref.read(scopeProvider);
+  final AopScope scope = existing?.scope ?? ref.read<AopScope>(scopeProvider);
   final registry = ref.read(providerRegistryProvider);
   final providerIds = [
     '@metrics',

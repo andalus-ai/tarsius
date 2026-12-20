@@ -4,6 +4,7 @@ import 'package:tarsius_ui/tarsius_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'explore_seed.dart';
 import 'explorer_widgets.dart';
 
 class TracesExplorerPage extends ConsumerStatefulWidget {
@@ -26,6 +27,21 @@ class _TracesExplorerPageState extends ConsumerState<TracesExplorerPage> {
   );
 
   void _run() => setState(() => _spec = _build());
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      consumeExploreSeed(ref, SignalKind.traces, (spec) {
+        if (!mounted) return;
+        setState(() {
+          _controller.text = spec.expression;
+          _window = spec.window;
+          _spec = _build();
+        });
+      });
+    });
+  }
 
   @override
   void dispose() {

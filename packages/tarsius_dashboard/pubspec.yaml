@@ -1,5 +1,5 @@
 name: tarsius_dashboard
-description: Riverpod state, panel registry and dashboard engine for AOP.
+description: Riverpod state, panel registry and dashboard engine for Tarsius.
 version: 0.1.0
 publish_to: none
 environment:

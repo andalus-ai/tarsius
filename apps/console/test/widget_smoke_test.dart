@@ -31,7 +31,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Andalus Observability'), findsOneWidget);
+    expect(find.text('Tarsius'), findsOneWidget);
     expect(find.text('Service overview'), findsOneWidget);
   });
 }

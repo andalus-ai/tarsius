@@ -1,3 +1,4 @@
+import 'package:tarsius_ui/tarsius_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,22 +18,44 @@ class RefreshControls extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final interval = ref.watch(refreshIntervalProvider);
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      const Icon(Icons.autorenew, size: 18),
-      const SizedBox(width: 6),
-      DropdownButton<Duration>(
-        value: _options.any((o) => o.$2 == interval) ? interval : Duration.zero,
-        underline: const SizedBox.shrink(),
-        items: [
-          for (final o in _options) DropdownMenuItem(value: o.$2, child: Text(o.$1)),
-        ],
-        onChanged: (d) => d == null ? null : ref.read(refreshIntervalProvider.notifier).set(d),
-      ),
-      IconButton(
-        tooltip: 'Refresh now',
-        icon: const Icon(Icons.refresh),
-        onPressed: () => ref.read(refreshTickProvider.notifier).bump(),
-      ),
-    ]);
+    final updated = ref.watch(refreshedAtProvider);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Tooltip(
+          message: 'Auto-refresh interval',
+          child: DropdownButton<Duration>(
+            value: _options.any((o) => o.$2 == interval)
+                ? interval
+                : Duration.zero,
+            underline: const SizedBox.shrink(),
+            icon: const Icon(Icons.autorenew, size: 18),
+            items: [
+              for (final o in _options)
+                DropdownMenuItem(
+                  value: o.$2,
+                  child: Text(
+                    o.$2 == Duration.zero
+                        ? 'Auto-refresh off'
+                        : 'Every ${o.$1}',
+                  ),
+                ),
+            ],
+            onChanged: (d) => d == null
+                ? null
+                : ref.read(refreshIntervalProvider.notifier).set(d),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Refresh now',
+          icon: const Icon(Icons.refresh),
+          onPressed: () => ref.read(refreshTickProvider.notifier).bump(),
+        ),
+        Text(
+          'Updated ${formatClock(updated)}',
+          style: Theme.of(context).textTheme.labelSmall,
+        ),
+      ],
+    );
   }
 }

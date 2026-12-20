@@ -31,7 +31,9 @@ class _SignInPageState extends ConsumerState<SignInPage> {
       _busy = true;
       _error = null;
     });
-    final error = await ref.read(authStateProvider.notifier).signIn(_username.text, _password.text);
+    final error = await ref
+        .read(authStateProvider.notifier)
+        .signIn(_username.text, _password.text);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -44,31 +46,48 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   Widget build(BuildContext context) {
     final shown = _error ?? widget.message;
     return AuthCard(
-      title: 'Andalus Observability',
+      title: 'Tarsius',
       subtitle: 'Sign in to continue',
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        TextField(
-          controller: _username,
-          autofocus: true,
-          autocorrect: false,
-          textInputAction: TextInputAction.next,
-          decoration: const InputDecoration(labelText: 'Username', border: OutlineInputBorder()),
-        ),
-        const SizedBox(height: 12),
-        PasswordField(controller: _password, label: 'Password', onSubmitted: _submit),
-        if (shown != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(shown, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _username,
+            autofocus: true,
+            autocorrect: false,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(
+              labelText: 'Username',
+              border: OutlineInputBorder(),
+            ),
           ),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: _busy ? null : _submit,
-          child: _busy
-              ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Sign in'),
-        ),
-      ]),
+          const SizedBox(height: 12),
+          PasswordField(
+            controller: _password,
+            label: 'Password',
+            onSubmitted: _submit,
+          ),
+          if (shown != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                shown,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _busy ? null : _submit,
+            child: _busy
+                ? const SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Sign in'),
+          ),
+        ],
+      ),
     );
   }
 }

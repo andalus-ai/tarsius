@@ -41,6 +41,7 @@ Future<void> main() async {
         auditStoreProvider.overrideWithValue(prefs),
         extensionsProvider.overrideWithValue(builtInExtensions),
         eventStoreProvider.overrideWithValue(store),
+        panelExploreEnabledProvider.overrideWithValue(true),
       ],
       child: const ConsoleApp(),
     ),

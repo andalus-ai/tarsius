@@ -38,10 +38,16 @@ class ArcGauge extends StatelessWidget {
       ];
     }
     if (w != null) {
-      return [GaugeBand(from: lo, to: w, color: ok), GaugeBand(from: w, to: hi, color: warn)];
+      return [
+        GaugeBand(from: lo, to: w, color: ok),
+        GaugeBand(from: w, to: hi, color: warn),
+      ];
     }
     if (e != null) {
-      return [GaugeBand(from: lo, to: e, color: ok), GaugeBand(from: e, to: hi, color: err)];
+      return [
+        GaugeBand(from: lo, to: e, color: ok),
+        GaugeBand(from: e, to: hi, color: err),
+      ];
     }
     return const [];
   }

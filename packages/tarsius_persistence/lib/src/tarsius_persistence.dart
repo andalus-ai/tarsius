@@ -2,6 +2,7 @@ import 'package:tarsius_alerting/tarsius_alerting.dart';
 import 'package:tarsius_alerts/tarsius_alerts.dart';
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_dashboard/tarsius_dashboard.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'json_repository.dart';
@@ -26,6 +27,7 @@ class AopPersistence {
   List<Incident>? _incidents;
   AopScope? _scope;
   Duration? _refresh;
+  ThemeMode? _theme;
   Set<String> _tokenIds = {};
 
   static String tokenKey(String providerId) =>
@@ -62,6 +64,12 @@ class AopPersistence {
     decode: (j) => Duration(seconds: j as int),
   );
 
+  final _themeRepo = JsonRepository<ThemeMode>(
+    key: 'tarsius.themeMode',
+    encode: (v) => v.name,
+    decode: (j) => ThemeMode.values.byName(j as String),
+  );
+
   static Future<AopPersistence> open({
     required KeyValueStore store,
     required KeyValueStore secrets,
@@ -72,6 +80,7 @@ class AopPersistence {
     p._incidents = await p._incidentsRepo.load(store, p.issues);
     p._scope = await p._scopeRepo.load(store, p.issues);
     p._refresh = await p._refreshRepo.load(store, p.issues);
+    p._theme = await p._themeRepo.load(store, p.issues);
 
     final configs = await p._providersRepo.load(store, p.issues);
     if (configs != null) {
@@ -108,6 +117,8 @@ class AopPersistence {
       refreshIntervalProvider.overrideWith(
         () => RefreshIntervalNotifier(_refresh),
       ),
+    if (_theme != null)
+      themeModeProvider.overrideWith(() => ThemeModeNotifier(_theme)),
     if (_incidents != null)
       restoredIncidentsProvider.overrideWithValue(_incidents!),
   ];
@@ -122,6 +133,9 @@ class AopPersistence {
       _guard('scope', () => _scopeRepo.save(_store, v));
   Future<void> saveRefresh(Duration v) =>
       _guard('refresh interval', () => _refreshRepo.save(_store, v));
+
+  Future<void> saveThemeMode(ThemeMode v) =>
+      _guard('theme', () => _themeRepo.save(_store, v));
 
   /// Saves provider configs without tokens; tokens go to the secret store and
   /// tokens of removed providers are deleted.
@@ -148,6 +162,7 @@ class AopPersistence {
     await _incidentsRepo.clear(_store);
     await _scopeRepo.clear(_store);
     await _refreshRepo.clear(_store);
+    await _themeRepo.clear(_store);
     await _providersRepo.clear(_store);
     for (final id in _tokenIds) {
       await _secrets.delete(tokenKey(id));

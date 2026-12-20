@@ -1,5 +1,5 @@
 name: tarsius_persistence
-description: Saves and restores AOP dashboards, rules, providers, scope and incidents.
+description: Saves and restores Tarsius dashboards, rules, providers, scope and incidents.
 version: 0.1.0
 publish_to: none
 environment:

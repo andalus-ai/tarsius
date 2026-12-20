@@ -5,19 +5,19 @@ import 'panel_draft.dart';
 import 'panel_editor_fields.dart';
 import 'panel_type_info.dart';
 
-const _windows = <Duration, String>{
-  Duration(minutes: 5): '5 minutes',
-  Duration(minutes: 15): '15 minutes',
-  Duration(minutes: 30): '30 minutes',
-  Duration(hours: 1): '1 hour',
-  Duration(hours: 6): '6 hours',
-  Duration(hours: 24): '24 hours',
+final _windows = <Duration, String>{
+  const Duration(minutes: 5): '5 minutes',
+  const Duration(minutes: 15): '15 minutes',
+  const Duration(minutes: 30): '30 minutes',
+  const Duration(hours: 1): '1 hour',
+  const Duration(hours: 6): '6 hours',
+  const Duration(hours: 24): '24 hours',
 };
-const _steps = <Duration, String>{
-  Duration(seconds: 15): '15 s',
-  Duration(seconds: 30): '30 s',
-  Duration(minutes: 1): '1 min',
-  Duration(minutes: 5): '5 min',
+final _steps = <Duration, String>{
+  const Duration(seconds: 15): '15 s',
+  const Duration(seconds: 30): '30 s',
+  const Duration(minutes: 1): '1 min',
+  const Duration(minutes: 5): '5 min',
 };
 
 /// Form fields bound to a [PanelDraft]. [onChanged] asks the parent to rebuild.

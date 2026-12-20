@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'dashboard_dialogs.dart';
+import 'empty_dashboard.dart';
 
 class DashboardsPage extends ConsumerWidget {
   const DashboardsPage({super.key});
@@ -89,7 +90,11 @@ class DashboardsPage extends ConsumerWidget {
               ),
             ),
           ),
-        Expanded(child: DashboardView(definition: active)),
+        Expanded(
+          child: active.panels.isEmpty
+              ? EmptyDashboard(dashboard: active)
+              : DashboardView(definition: active),
+        ),
       ],
     );
   }

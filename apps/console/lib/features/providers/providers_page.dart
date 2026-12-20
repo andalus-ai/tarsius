@@ -68,10 +68,21 @@ class ProvidersPage extends ConsumerWidget {
                         ProviderHealthBadge(providerId: c.id),
                         if (canManage)
                           PopupMenuButton<String>(
-                            onSelected: (v) => v == 'primary'
-                                ? notifier.makePrimary(c.id)
-                                : notifier.remove(c.id),
+                            onSelected: (v) => switch (v) {
+                              'primary' => notifier.makePrimary(c.id),
+                              'edit' => showAddProviderDialog(
+                                context,
+                                ref,
+                                existing: c,
+                              ),
+                              _ => notifier.remove(c.id),
+                            },
                             itemBuilder: (_) => [
+                              if (c.baseUrl.isNotEmpty)
+                                const PopupMenuItem(
+                                  value: 'edit',
+                                  child: Text('Edit…'),
+                                ),
                               if (i != 0)
                                 const PopupMenuItem(
                                   value: 'primary',

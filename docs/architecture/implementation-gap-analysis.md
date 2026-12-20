@@ -105,6 +105,22 @@ validated.
 
 The gateway package is included in the query-client GitHub Actions workflow with focused authorization, validation, routing, audit, and concurrency tests. Workflow inclusion is not proof of a passing run; verify the run before treating the package as validated.
 
+### N. Console UX — implemented, tests written but not executed in the authoring environment
+Implemented: dashboard-wide time range, panel menu (full screen, explore hand-off, copy query), stat trend
+caption, refresh timestamp, labelled scope selectors, responsive navigation with alert badge, empty-dashboard
+prompt, persisted theme mode, provider editing.
+
+Remaining: no golden or device-level visual tests; accessibility semantics exist for stat tiles only (charts,
+gauges and status badges still need labels and keyboard traversal review); the dashboard time range and
+explorer state are session-only; theme preference is per device, not per user; the panel menu's Explore action
+is console-only by design and is not available to embeds.
+
+Related finding (unsafe/inconsistent, pre-existing): every package still contains the `flutter create`
+placeholder test that calls a non-existent `Calculator`, so those test files do not compile. This change
+replaces the placeholders in `tarsius_ui` and `tarsius_dashboard` only; the others (`tarsius_core`,
+`tarsius_providers`, `tarsius_alerting`, `tarsius_alerts`, `tarsius_auth`, `tarsius_editor`,
+`tarsius_embed`, `tarsius_persistence`) should be replaced in a separate change.
+
 ## 3. Prioritized work
 
 | Priority | Work | Reason |

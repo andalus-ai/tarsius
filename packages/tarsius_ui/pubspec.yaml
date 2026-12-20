@@ -1,5 +1,5 @@
 name: tarsius_ui
-description: Provider-agnostic visual components for AOP, with charts rendered by Tenun.
+description: Provider-agnostic visual components for Tarsius, with charts rendered by Tenun.
 version: 0.2.0
 publish_to: none
 environment:
@@ -20,3 +20,7 @@ dependencies:
     git:
       url: https://github.com/andalus-ai/tenun_core.git
       ref: main
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

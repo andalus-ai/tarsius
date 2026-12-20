@@ -60,6 +60,10 @@ final persistenceBinderProvider = Provider<void>((ref) {
     (_, v) => saver.schedule('refresh', () => p.saveRefresh(v)),
   );
   ref.listen(
+    themeModeProvider,
+    (_, v) => saver.schedule('theme', () => p.saveThemeMode(v)),
+  );
+  ref.listen(
     alertsProvider.select((s) => s.incidents),
     (_, v) => saver.schedule('incidents', () => p.saveIncidents(v)),
   );

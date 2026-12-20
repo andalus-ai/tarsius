@@ -2,14 +2,19 @@ import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_ui/tarsius_ui.dart';
 import 'package:flutter/material.dart';
 
+import 'panel_menu.dart';
+
 class PanelFrame extends StatelessWidget {
   const PanelFrame({super.key, required this.panel, required this.child});
   final PanelDefinition panel;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) =>
-      AopCard(title: panel.title, child: child);
+  Widget build(BuildContext context) => AopCard(
+    title: panel.title,
+    trailing: PanelMenu(panel: panel),
+    child: child,
+  );
 }
 
 class MissingQueryPanel extends StatelessWidget {

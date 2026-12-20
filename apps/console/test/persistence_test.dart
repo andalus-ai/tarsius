@@ -1,6 +1,7 @@
 import 'package:tarsius_alerting/tarsius_alerting.dart';
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_persistence/tarsius_persistence.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -92,5 +93,14 @@ void main() {
     await p.clearAll();
     expect(data.data, isEmpty);
     expect(secrets.data, isEmpty);
+  });
+
+  test('theme mode is saved, restored and cleared', () async {
+    final p = await open();
+    await p.saveThemeMode(ThemeMode.dark);
+    expect(data.data['tarsius.themeMode'], contains('dark'));
+    expect((await open()).overrides, isNotEmpty);
+    await p.clearAll();
+    expect(data.data.containsKey('tarsius.themeMode'), isFalse);
   });
 }

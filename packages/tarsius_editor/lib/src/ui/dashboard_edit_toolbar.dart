@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/dashboard_editor.dart';
 import 'dialogs.dart';
-import 'panel_editor_dialog.dart';
+import 'add_panel_flow.dart';
 
 /// Edit controls for the active dashboard: create, edit mode, add panel,
 /// undo/redo, properties, duplicate, delete.
@@ -19,22 +19,6 @@ class DashboardEditToolbar extends ConsumerWidget {
           .read(dashboardEditorProvider.notifier)
           .createDashboard(props.name, props.description);
     }
-  }
-
-  Future<void> _addPanel(
-    BuildContext context,
-    WidgetRef ref,
-    DashboardDefinition d,
-  ) async {
-    final type = await showPanelTypePicker(context);
-    if (type == null || !context.mounted) return;
-    final saved = await showPanelEditor(
-      context,
-      initial: defaultPanelFor(type, id: uniquePanelId(d, type.name)),
-      isNew: true,
-    );
-    if (saved != null)
-      ref.read(dashboardEditorProvider.notifier).addPanel(d.id, saved);
   }
 
   @override
@@ -73,7 +57,7 @@ class DashboardEditToolbar extends ConsumerWidget {
           ),
         if (editable && state.editing) ...[
           FilledButton.icon(
-            onPressed: () => _addPanel(context, ref, active),
+            onPressed: () => addPanelFlow(context, ref, active),
             icon: const Icon(Icons.add_chart),
             label: const Text('Add panel'),
           ),

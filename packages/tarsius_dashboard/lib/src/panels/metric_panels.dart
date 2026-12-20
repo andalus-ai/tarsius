@@ -4,21 +4,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/query_state.dart';
+import '../state/ui_prefs_state.dart';
 import 'panel_frame.dart';
 import 'query_views.dart';
 
-class TimeSeriesPanel extends StatelessWidget {
+/// Honours the dashboard-wide time range.
+class TimeSeriesPanel extends ConsumerWidget {
   const TimeSeriesPanel({super.key, required this.panel});
   final PanelDefinition panel;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final q = panel.query;
     if (q == null) return MissingQueryPanel(panel: panel);
+    final spec = applyTimeRange(q, ref.watch(timeRangeProvider));
     return PanelFrame(
       panel: panel,
       child: MetricsChartView(
-        spec: q,
+        spec: spec,
         unit: panel.unit,
         minY: panel.min,
         maxY: panel.max,
@@ -27,14 +30,20 @@ class TimeSeriesPanel extends StatelessWidget {
   }
 }
 
-/// Aggregates the latest value of every series: sum for rates and counts,
-/// mean for ratios (`percentunit`).
-double aggregateLatest(List<Series> series, String unit) {
-  final values = series.map((s) => s.latest).whereType<double>().toList();
+/// Sum for rates and counts, mean for ratios (`percentunit`).
+double _combine(List<double> values, String unit) {
   if (values.isEmpty) return 0;
   final sum = values.fold<double>(0, (a, b) => a + b);
   return unit == 'percentunit' ? sum / values.length : sum;
 }
+
+double aggregateLatest(List<Series> series, String unit) =>
+    _combine(series.map((s) => s.latest).whereType<double>().toList(), unit);
+
+double aggregateFirst(List<Series> series, String unit) => _combine([
+  for (final s in series)
+    if (s.points.isNotEmpty) s.points.first.value,
+], unit);
 
 StatusTone thresholdTone(double v, double? warnAt, double? errorAt) {
   if (errorAt != null && v >= errorAt) return StatusTone.error;
@@ -62,6 +71,11 @@ class StatPanel extends ConsumerWidget {
             value: v,
             unit: panel.unit,
             tone: thresholdTone(v, panel.warnAt, panel.errorAt),
+            caption: trendCaption(
+              aggregateFirst(r.series, panel.unit),
+              v,
+              q.window,
+            ),
           );
         },
       ),
@@ -110,22 +124,44 @@ class ServiceStatusPanel extends ConsumerWidget {
         value: ref.watch(metricsResultProvider(q)),
         isEmpty: (r) => r.series.isEmpty,
         onRetry: () => ref.invalidate(metricsResultProvider(q)),
-        builder: (r) => SingleChildScrollView(
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final s in r.series)
-                StatusBadge(
-                  label: s.name,
-                  tone: (s.latest ?? 0) >= .5
-                      ? StatusTone.ok
-                      : StatusTone.error,
-                  tooltip: (s.latest ?? 0) >= .5 ? 'up' : 'down',
+        builder: (r) {
+          final down = r.series.where((s) => (s.latest ?? 0) < .5).length;
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    down == 0
+                        ? 'All ${r.series.length} up'
+                        : '$down of ${r.series.length} down',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: toneColor(
+                        context,
+                        down == 0 ? StatusTone.ok : StatusTone.error,
+                      ),
+                    ),
+                  ),
                 ),
-            ],
-          ),
-        ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final s in r.series)
+                      StatusBadge(
+                        label: s.name,
+                        tone: (s.latest ?? 0) >= .5
+                            ? StatusTone.ok
+                            : StatusTone.error,
+                        tooltip: (s.latest ?? 0) >= .5 ? 'up' : 'down',
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

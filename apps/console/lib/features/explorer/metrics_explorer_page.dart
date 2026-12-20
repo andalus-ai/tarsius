@@ -4,6 +4,7 @@ import 'package:tarsius_ui/tarsius_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'explore_seed.dart';
 import 'explorer_widgets.dart';
 
 class MetricsExplorerPage extends ConsumerStatefulWidget {
@@ -16,7 +17,8 @@ class MetricsExplorerPage extends ConsumerStatefulWidget {
 
 class _MetricsExplorerPageState extends ConsumerState<MetricsExplorerPage> {
   final _controller = TextEditingController(
-    text: 'sum by (instance) (rate(http_server_request_duration_seconds_count{application="{{application}}"}[5m]))',
+    text:
+        'sum by (instance) (rate(http_server_request_duration_seconds_count{application="{{application}}"}[5m]))',
   );
   Duration _window = const Duration(hours: 1);
   late QuerySpec _spec = _build();
@@ -32,6 +34,21 @@ class _MetricsExplorerPageState extends ConsumerState<MetricsExplorerPage> {
   }
 
   void _run() => setState(() => _spec = _build());
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      consumeExploreSeed(ref, SignalKind.metrics, (spec) {
+        if (!mounted) return;
+        setState(() {
+          _controller.text = spec.expression;
+          _window = spec.window;
+          _spec = _build();
+        });
+      });
+    });
+  }
 
   @override
   void dispose() {
