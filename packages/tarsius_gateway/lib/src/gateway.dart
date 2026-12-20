@@ -10,6 +10,17 @@ abstract interface class GatewayAuthenticator {
   Future<Principal?> authenticate(String bearerToken);
 }
 
+/// Maps a cryptographically authenticated external identity to Tarsius-owned
+/// authorization data. Implementations must use the exact issuer + subject
+/// pair and load active role assignments from a trusted server-side source.
+/// Never derive Tarsius permissions directly from token claims.
+abstract interface class GatewayPrincipalDirectory {
+  Future<Principal?> resolve({
+    required String issuer,
+    required String subject,
+  });
+}
+
 /// Resolves providers only within a server-authorized scope. Implementations
 /// must load connection secrets from server-side storage, never from requests.
 abstract interface class ScopedProviderResolver {
