@@ -46,10 +46,11 @@ class OAuth2IntrospectionAuthenticator implements GatewayAuthenticator {
         introspectionEndpoint.host != '127.0.0.1') {
       throw ArgumentError('Introspection endpoint must use HTTPS.');
     }
-    if (introspectionEndpoint.userInfo.isNotEmpty ||
+    if (introspectionEndpoint.host.isEmpty ||
+        introspectionEndpoint.userInfo.isNotEmpty ||
         introspectionEndpoint.query.isNotEmpty ||
         introspectionEndpoint.fragment.isNotEmpty) {
-      throw ArgumentError('Introspection endpoint must not contain credentials, query, or fragment.');
+      throw ArgumentError('Invalid introspection endpoint URI.');
     }
     if (clientId.isEmpty ||
         clientSecret.isEmpty ||
@@ -82,10 +83,12 @@ class OAuth2IntrospectionAuthenticator implements GatewayAuthenticator {
       return null;
     }
 
+    // RFC 6749 §2.3.1 form-encodes each credential before HTTP Basic encoding.
+    final basicCredentials =
+        '${Uri.encodeComponent(clientId)}:${Uri.encodeComponent(clientSecret)}';
     final request = http.Request('POST', introspectionEndpoint)
       ..headers.addAll({
-        'authorization':
-            'Basic ${base64Encode(utf8.encode('$clientId:$clientSecret'))}',
+        'authorization': 'Basic ${base64Encode(utf8.encode(basicCredentials))}',
         'content-type': 'application/x-www-form-urlencoded',
         'accept': 'application/json',
         'cache-control': 'no-store',
@@ -104,6 +107,18 @@ class OAuth2IntrospectionAuthenticator implements GatewayAuthenticator {
     if (response.statusCode != 200) {
       await response.stream.drain<void>();
       throw const GatewayException('identity_provider_unavailable', 503);
+    }
+
+    final contentType =
+        response.headers['content-type']?.split(';').first.trim().toLowerCase();
+    if (contentType != 'application/json') {
+      await response.stream.drain<void>();
+      throw const GatewayException('identity_response_invalid', 502);
+    }
+    if (response.contentLength != null &&
+        response.contentLength! > maxResponseBytes) {
+      await response.stream.drain<void>();
+      throw const GatewayException('identity_response_too_large', 502);
     }
 
     final bytes = <int>[];
@@ -131,8 +146,9 @@ class OAuth2IntrospectionAuthenticator implements GatewayAuthenticator {
       throw const GatewayException('identity_response_invalid', 502);
     }
 
-    if (claims['active'] != true) return null;
-    if (claims['iss'] != expectedIssuer) return null;
+    if (claims['active'] != true || claims['iss'] != expectedIssuer) {
+      return null;
+    }
 
     final audience = claims['aud'];
     final audienceMatches = audience is String
@@ -142,13 +158,17 @@ class OAuth2IntrospectionAuthenticator implements GatewayAuthenticator {
 
     final subject = claims['sub'];
     final expiry = _numericDate(claims['exp']);
-    final notBefore = _numericDate(claims['nbf']);
+    final notBefore = claims.containsKey('nbf')
+        ? _numericDate(claims['nbf'])
+        : null;
+    final now = _clock().toUtc();
     if (subject is! String ||
         subject.isEmpty ||
         subject.length > 512 ||
         expiry == null ||
-        !expiry.isAfter(_clock().toUtc()) ||
-        (notBefore != null && notBefore.isAfter(_clock().toUtc()))) {
+        !expiry.isAfter(now) ||
+        (claims.containsKey('nbf') && notBefore == null) ||
+        (notBefore != null && notBefore.isAfter(now))) {
       return null;
     }
 
