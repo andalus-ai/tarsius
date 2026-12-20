@@ -83,6 +83,7 @@ class OAuth2IntrospectionAuthenticator implements GatewayAuthenticator {
     final basicCredentials =
         '${Uri.encodeComponent(clientId)}:${Uri.encodeComponent(clientSecret)}';
     final request = http.Request('POST', introspectionEndpoint)
+      ..followRedirects = false
       ..headers.addAll({
         'authorization': 'Basic ${base64Encode(utf8.encode(basicCredentials))}',
         'content-type': 'application/x-www-form-urlencoded',
