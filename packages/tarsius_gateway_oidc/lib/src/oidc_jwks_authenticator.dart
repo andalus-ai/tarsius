@@ -123,9 +123,9 @@ class OidcJwksAuthenticator implements GatewayAuthenticator {
         (tokenType != null &&
             tokenType is String &&
             !{'jwt', 'at+jwt'}.contains(tokenType.toLowerCase())) ||
-        tokenType is! String && tokenType != null ||
+        (tokenType != null && tokenType is! String) ||
         header.containsKey('crit') ||
-        header['b64'] == false ||
+        header.containsKey('b64') ||
         header.containsKey('jku') ||
         header.containsKey('jwk') ||
         header.containsKey('x5u') ||
@@ -229,9 +229,15 @@ class OidcJwksAuthenticator implements GatewayAuthenticator {
         'k',
       ];
       final modulus = json['n'];
-      final modulusLargeEnough = expectedKeyType != 'RSA' ||
-          modulus is String &&
+      var modulusLargeEnough = expectedKeyType != 'RSA';
+      if (expectedKeyType == 'RSA' && modulus is String) {
+        try {
+          modulusLargeEnough =
               base64Url.decode(base64Url.normalize(modulus)).length >= 256;
+        } on FormatException {
+          modulusLargeEnough = false;
+        }
+      }
       return json['kid'] == kid &&
           json['kty'] == expectedKeyType &&
           (expectedCurve == null || json['crv'] == expectedCurve) &&
