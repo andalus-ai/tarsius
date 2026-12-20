@@ -19,7 +19,7 @@ class OidcJwksAuthenticator implements GatewayAuthenticator {
     this.maxResponseBytes = 64 * 1024,
     this.jwksCacheDuration = const Duration(minutes: 15),
     this.clockSkew = const Duration(seconds: 60),
-    this.allowedAlgorithms = const {
+    Set<String> allowedAlgorithms = const {
       'RS256',
       'RS384',
       'RS512',
@@ -29,6 +29,7 @@ class OidcJwksAuthenticator implements GatewayAuthenticator {
     },
     DateTime Function()? clock,
   })  : _principals = principals,
+        allowedAlgorithms = Set.unmodifiable(allowedAlgorithms),
         _ownsClient = client == null,
         _client = client ?? http.Client(),
         _clock = clock ?? DateTime.now {
@@ -127,7 +128,11 @@ class OidcJwksAuthenticator implements GatewayAuthenticator {
         header['b64'] == false ||
         header.containsKey('jku') ||
         header.containsKey('jwk') ||
-        header.containsKey('x5u')) {
+        header.containsKey('x5u') ||
+        header.containsKey('x5c') ||
+        header.containsKey('x5t') ||
+        header.containsKey('x5t#S256') ||
+        header.containsKey('cty')) {
       return null;
     }
 
@@ -204,6 +209,12 @@ class OidcJwksAuthenticator implements GatewayAuthenticator {
     String algorithm,
   ) {
     final expectedKeyType = algorithm.startsWith('RS') ? 'RSA' : 'EC';
+    final expectedCurve = switch (algorithm) {
+      'ES256' => 'P-256',
+      'ES384' => 'P-384',
+      'ES512' => 'P-521',
+      _ => null,
+    };
     return keySet.keys.where((key) {
       final json = key.toJson();
       final keyOps = json['key_ops'];
@@ -217,8 +228,14 @@ class OidcJwksAuthenticator implements GatewayAuthenticator {
         'oth',
         'k',
       ];
+      final modulus = json['n'];
+      final modulusLargeEnough = expectedKeyType != 'RSA' ||
+          modulus is String &&
+              base64Url.decode(base64Url.normalize(modulus)).length >= 256;
       return json['kid'] == kid &&
           json['kty'] == expectedKeyType &&
+          (expectedCurve == null || json['crv'] == expectedCurve) &&
+          modulusLargeEnough &&
           (json['use'] == null || json['use'] == 'sig') &&
           (json['alg'] == null || json['alg'] == algorithm) &&
           (keyOps == null ||
@@ -281,7 +298,7 @@ class OidcJwksAuthenticator implements GatewayAuthenticator {
       throw const GatewayException('identity_jwks_invalid', 502);
     }
 
-    final metadata = _OidcMetadata(keys: keySet, jwksUri: jwksUri);
+    final metadata = _OidcMetadata(keys: keySet);
     _cachedMetadata = metadata;
     _metadataExpiresAt = _clock().add(jwksCacheDuration);
     return metadata;
@@ -303,6 +320,11 @@ class OidcJwksAuthenticator implements GatewayAuthenticator {
     if (response.statusCode != 200) {
       await response.stream.drain<void>();
       throw const GatewayException('identity_provider_unavailable', 503);
+    }
+    final contentType = response.headers['content-type']?.split(';').first.trim().toLowerCase();
+    if (contentType != 'application/json' && contentType != 'application/jwk-set+json') {
+      await response.stream.drain<void>();
+      throw const GatewayException('identity_response_invalid', 502);
     }
     if (response.contentLength != null &&
         response.contentLength! > maxResponseBytes) {
@@ -347,8 +369,7 @@ class OidcJwksAuthenticator implements GatewayAuthenticator {
 }
 
 class _OidcMetadata {
-  const _OidcMetadata({required this.keys, required this.jwksUri});
+  const _OidcMetadata({required this.keys});
 
   final JsonWebKeySet keys;
-  final Uri jwksUri;
 }
