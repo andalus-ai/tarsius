@@ -39,6 +39,7 @@ class OAuth2IntrospectionAuthenticator implements GatewayAuthenticator {
     this.maxResponseBytes = 16 * 1024,
     DateTime Function()? clock,
   })  : _principals = principals,
+        _ownsClient = client == null,
         _client = client ?? http.Client(),
         _clock = clock ?? DateTime.now {
     if (introspectionEndpoint.scheme != 'https' &&
@@ -69,10 +70,17 @@ class OAuth2IntrospectionAuthenticator implements GatewayAuthenticator {
   final String expectedIssuer;
   final String expectedAudience;
   final OidcPrincipalDirectory _principals;
+  final bool _ownsClient;
   final http.Client _client;
   final Duration timeout;
   final int maxResponseBytes;
   final DateTime Function() _clock;
+
+  /// Releases the internally-created HTTP client. An injected client remains
+  /// owned by the caller and is not closed here.
+  void close() {
+    if (_ownsClient) _client.close();
+  }
 
   @override
   Future<Principal?> authenticate(String bearerToken) async {
