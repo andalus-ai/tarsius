@@ -127,8 +127,9 @@ void main() {
   test('rejects malformed payload without exposing parser details', () async {
     final response = await handler.call(_request(body: '{not-json'));
     expect(response.statusCode, 400);
-    expect(await response.readAsString(), contains('invalid_request'));
-    expect(await response.readAsString(), isNot(contains('FormatException')));
+    final body = await response.readAsString();
+    expect(body, contains('invalid_request'));
+    expect(body, isNot(contains('FormatException')));
   });
 
   test('enforces the request body limit', () async {
