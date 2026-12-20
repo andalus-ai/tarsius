@@ -7,6 +7,7 @@ export 'src/dashboard_ops.dart';
 export 'src/event_store.dart';
 export 'src/extension_spi.dart';
 export 'src/key_value_store.dart';
+export 'src/monitoring_query_client.dart';
 export 'src/operational_event.dart';
 export 'src/provider_spi.dart';
 export 'src/queries.dart';
