@@ -106,9 +106,7 @@ class OidcJwksAuthenticator implements GatewayAuthenticator {
       if (decodedHeader is! Map) return null;
       header = Map<String, dynamic>.from(decodedHeader);
       jwt = JsonWebToken.unverified(bearerToken);
-    } on FormatException {
-      return null;
-    } on JoseException {
+    } on Exception {
       return null;
     }
 
