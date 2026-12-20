@@ -1,0 +1,15 @@
+name: tarsius_gateway_oidc
+description: Optional OIDC discovery and JWKS JWT authenticator for the Tarsius query gateway.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.5.0
+dependencies:
+  http: ^1.2.2
+  jose: ^0.3.8
+  tarsius_core:
+    path: ../tarsius_core
+  tarsius_gateway:
+    path: ../tarsius_gateway
+dev_dependencies:
+  test: ^1.25.0
