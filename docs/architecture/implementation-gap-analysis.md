@@ -39,10 +39,7 @@ Impact: backend endpoints may be exposed; CORS is not authorization; client-held
 
 Direction: authenticated server-side query gateway; local gateway for self-hosted/hybrid; provider secrets remain server-side.
 
-A transport-neutral query SPI, dashboard/embed remote routing, and a pure-Dart
-HTTP client adapter are implemented. The HTTP routes/envelopes are a client
-contract only: no server gateway or trusted authorization enforcement is
-implemented yet. See [Authorized Monitoring Query Boundary](authorized-monitoring-query-boundary.md).
+A transport-neutral query SPI, dashboard/embed remote routing, a pure-Dart HTTP client adapter, and a framework-neutral server gateway application service are implemented. The gateway enforces trusted-principal RBAC checks, query bounds, scoped provider resolution, process-local concurrency limits, upstream timeouts, and redacted audit records. A production HTTP binding, identity-provider adapter, secret-backed provider resolver, durable audit store, and distributed quotas are not yet implemented. See [Authorized Monitoring Query Boundary](authorized-monitoring-query-boundary.md).
 
 ### C. Tenant/resource model — partial
 AopScope models organization/application/environment. RoleAssignment adds optional organization/application/environment scoping. No complete first-class tenant, deployment, service, component or resource registry exists in the inspected core model.
@@ -105,6 +102,8 @@ The HTTP client package has focused request/response and failure tests and is
 included in the query-client GitHub Actions workflow. Workflow inclusion is
 not proof of a passing run; verify the run before treating the package as
 validated.
+
+The gateway package is included in the query-client GitHub Actions workflow with focused authorization, validation, routing, audit, and concurrency tests. Workflow inclusion is not proof of a passing run; verify the run before treating the package as validated.
 
 ## 3. Prioritized work
 
