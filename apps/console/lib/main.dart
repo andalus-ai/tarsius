@@ -8,20 +8,66 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'bootstrap/deployment_blocked_app.dart';
+import 'bootstrap/deployment_profile_config.dart';
 import 'extensions/built_in_extensions.dart';
 import 'persistence/secure_key_value_store.dart';
 
-/// Development only: `flutter run --dart-define=AOP_AUTH_OFF=true` skips sign-in
-/// and runs as an administrator. Never ship a build with this flag.
+/// Development-only escape hatch. It is rejected by the demo profile policy
+/// because even demos should exercise the authentication flow.
 const _authOff = bool.fromEnvironment('AOP_AUTH_OFF');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  final DeploymentProfileConfig profile;
+  try {
+    profile = DeploymentProfileConfig.fromEnvironment();
+  } on FormatException catch (error) {
+    runApp(
+      DeploymentBlockedApp(
+        profileName: 'unknown',
+        issues: [error.message],
+      ),
+    );
+    return;
+  }
+
+  // These describe the adapters actually wired below. Do not mark capabilities
+  // as available merely because an environment variable requests production.
+  const capabilities = DeploymentCapabilities(
+    authentication: AuthenticationMode.local,
+    persistence: PersistenceMode.local,
+    telemetry: TelemetryMode.simulated,
+  );
+  final issues = profile.policy.validate(
+    _authOff
+        ? const DeploymentCapabilities(
+            authentication: AuthenticationMode.disabled,
+            persistence: PersistenceMode.local,
+            telemetry: TelemetryMode.simulated,
+          )
+        : capabilities,
+  );
+  if (issues.isNotEmpty) {
+    runApp(
+      DeploymentBlockedApp(
+        profileName: profile.profile.name,
+        issues: issues,
+      ),
+    );
+    return;
+  }
+
   final prefs = await SharedPreferencesStore.create();
   final secrets = SecureKeyValueStore();
   final persistence = await AopPersistence.open(store: prefs, secrets: secrets);
   final store = InMemoryEventStore();
-  seedDemoEvents(store);
+
+  // Demo fixtures are never seeded into a production runtime.
+  if (profile.profile == DeploymentProfile.demo) {
+    seedDemoEvents(store);
+  }
 
   final AuthProvider auth = _authOff
       ? StaticAuthProvider.admin()
