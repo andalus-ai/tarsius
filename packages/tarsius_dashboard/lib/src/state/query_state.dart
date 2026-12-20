@@ -25,7 +25,7 @@ final metricsResultProvider = FutureProvider.autoDispose
         return remote.queryMetrics(
           scope: scope,
           query: query,
-          providerId: spec.target,
+          providerId: spec.providerId,
         );
       }
       final provider = ref
@@ -51,7 +51,7 @@ final logsResultProvider = FutureProvider.autoDispose
         return remote.queryLogs(
           scope: scope,
           query: query,
-          providerId: spec.target,
+          providerId: spec.providerId,
         );
       }
       final provider = ref
@@ -78,7 +78,7 @@ final tracesResultProvider = FutureProvider.autoDispose
         return remote.queryTraces(
           scope: scope,
           query: query,
-          providerId: spec.target,
+          providerId: spec.providerId,
         );
       }
       final provider = ref
