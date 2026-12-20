@@ -49,7 +49,7 @@ void main() {
       ];
       for (final claims in invalid) {
         final auth = _auth(
-          MockClient((_) async => http.Response(jsonEncode(claims), 200)),
+          MockClient((_) async => http.Response(jsonEncode(claims), 200, headers: {'content-type': 'application/json'})),
           _Directory(null),
           now,
         );
@@ -72,7 +72,7 @@ void main() {
           'exp': expiry,
           'roles': ['admin'],
           'assignments': [{'role': 'admin'}],
-        }), 200)),
+        }), 200, headers: {'content-type': 'application/json'})),
         _Directory(principal),
         now,
       );
@@ -98,7 +98,7 @@ void main() {
       final auth = _auth(
         MockClient((_) async {
           called = true;
-          return http.Response('{}', 200);
+          return http.Response('{}', 200, headers: {'content-type': 'application/json'});
         }),
         _Directory(null),
         now,
