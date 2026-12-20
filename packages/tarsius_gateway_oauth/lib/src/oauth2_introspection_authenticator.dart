@@ -5,18 +5,6 @@ import 'package:http/http.dart' as http;
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_gateway/tarsius_gateway.dart';
 
-/// Resolves a verified external identity to Tarsius-owned authorization data.
-///
-/// Implementations must use a stable issuer + subject key and load role
-/// assignments from a trusted directory. Never derive Tarsius roles or scope
-/// grants from untrusted request data or arbitrary token claims.
-abstract interface class OidcPrincipalDirectory {
-  Future<Principal?> resolve({
-    required String issuer,
-    required String subject,
-  });
-}
-
 /// Validates OAuth 2.0 access tokens using the provider's RFC 7662
 /// introspection endpoint, then maps the verified subject to a Tarsius
 /// [Principal]. This supports opaque tokens and JWT access tokens without
@@ -33,7 +21,7 @@ class OAuth2IntrospectionAuthenticator implements GatewayAuthenticator {
     required this.clientSecret,
     required this.expectedIssuer,
     required this.expectedAudience,
-    required OidcPrincipalDirectory principals,
+    required GatewayPrincipalDirectory principals,
     http.Client? client,
     this.timeout = const Duration(seconds: 5),
     this.maxResponseBytes = 16 * 1024,
@@ -69,7 +57,7 @@ class OAuth2IntrospectionAuthenticator implements GatewayAuthenticator {
   final String clientSecret;
   final String expectedIssuer;
   final String expectedAudience;
-  final OidcPrincipalDirectory _principals;
+  final GatewayPrincipalDirectory _principals;
   final bool _ownsClient;
   final http.Client _client;
   final Duration timeout;
