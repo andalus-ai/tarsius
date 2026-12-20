@@ -1,4 +1,4 @@
-# Andalus Observability Platform (AOP) — Flutter
+# Tarsius Observability Platform 
 
 Provider-agnostic observability and operational monitoring, built as small
 packages so it can run standalone **or be embedded** in Gamelan, Syirkah or any
