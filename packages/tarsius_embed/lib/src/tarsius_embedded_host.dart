@@ -25,6 +25,7 @@ class _AopEmbeddedHostState extends State<AopEmbeddedHost> {
       providerConfigsProvider.overrideWith(
         () => ProviderConfigsNotifier(c.providers),
       ),
+      monitoringQueryClientProvider.overrideWithValue(c.queryClient),
       scopeProvider.overrideWith(() => ScopeNotifier(c.scope)),
       refreshIntervalProvider.overrideWith(
         () => RefreshIntervalNotifier(c.refreshInterval),
