@@ -61,7 +61,6 @@ final class TarsiusMonitoringPlugin implements AlhambraPlugin {
         title: 'OBSERVABILITY',
         order: 70,
       ),
-      ownerId: pluginId,
     );
     context.ui.navigation.register(
       NavigationContribution(
