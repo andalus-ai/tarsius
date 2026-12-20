@@ -1,0 +1,117 @@
+# Tarsius Implementation Gap Analysis
+
+Audit date: 2026-12-20
+Baseline: main at ff83f93aacbfb0e5da24ade6f3b69fb58db9b208
+Scope: repository tree, README, and selected core/provider/embed/persistence/alerting contracts. Source inspection only; no local build or runtime verification.
+
+## 1. Existing foundation
+The repository already contains a meaningful Flutter/Dart modular implementation:
+- Standalone Flutter console.
+- Pure-Dart core domain and signal-specific provider SPIs.
+- Prometheus, Loki and Tempo HTTP adapters.
+- Simulated provider and operational-events-as-metrics adapter.
+- Dashboard composition, panel registry and editor with preview/undo/redo.
+- Tenun-backed chart/gauge abstraction.
+- Flutter embed package with isolated Riverpod ProviderContainer.
+- Local authentication provider, remote-auth client SPI and static development mode.
+- Scoped client-side RBAC and audit UI/state.
+- Pure-Dart alert engine, Flutter alert UI and webhook notification channel.
+- Local key/value persistence with separate secret storage.
+- Gamelan and Syirkah dashboard extensions.
+
+Preserve these implementations and improve their contracts rather than replacing them.
+
+## 2. Findings
+
+### A. Backend/control plane — absent
+No server application, API gateway/BFF, durable multi-user control plane, or deployment control service exists in the inspected tree. The README describes a remote auth API contract but no server implementation is present.
+
+Impact: no trusted server-side authorization boundary, central registry, shared dashboard persistence, secure provider query proxy, or configuration federation.
+
+Priority: critical before production multi-tenant/hybrid claims.
+
+### B. Direct provider access — implemented, production risk
+The HTTP provider base sends bearer tokens from client-side provider configuration and the README notes browser CORS requirements. The README recommends a production BFF, but that BFF is not implemented.
+
+Impact: backend endpoints may be exposed; CORS is not authorization; client-held credentials can be extracted; direct provider access bypasses Tarsius RBAC.
+
+Direction: authenticated server-side query gateway; local gateway for self-hosted/hybrid; provider secrets remain server-side.
+
+### C. Tenant/resource model — partial
+AopScope models organization/application/environment. RoleAssignment adds optional organization/application/environment scoping. No complete first-class tenant, deployment, service, component or resource registry exists in the inspected core model.
+
+Impact: organization may carry too much meaning; multiple deployments and service-level authorization are not fully represented; UI scope is not tenant isolation.
+
+Direction: additive domain evolution. Keep AopScope as view/query context, not the complete security model.
+
+### D. Provider registry — partial
+Signal-specific interfaces are a good design. Provider resolution currently chooses the first registered provider implementing the requested type for @metrics/@logs/@traces. This depends on registration order unless deliberately controlled.
+
+Direction: explicit primary provider per capability and scope; capability metadata/health; duplicate ID validation; lifecycle management; query budgets/timeouts/cancellation; separate configured provider type from runtime adapter.
+
+### E. Provider query adapters — partial
+Prometheus, Loki and Tempo adapters exist. Review URL prefix handling, query validation, response bounds, provider-specific response variants, partial errors, cancellation and timeout behavior. The HTTP helper uses a fixed timeout and returns part of provider error body; production errors should be structured and safely redacted.
+
+Direction: adapter conformance suite per signal/provider, fixture-based tests and server-side query policy.
+
+### F. Operational event ingestion — prototype/local
+The event store is in-memory and events are intentionally not persisted by local persistence. Suitable for demo and embedded local scenarios, not durable production ingestion.
+
+Direction: producer authentication/tenant binding, versioned schema, idempotency/deduplication, durable queue/store, retry semantics, dead-letter/quarantine, retention/redaction, replay, occurrence and ingestion times.
+
+### G. KPI semantics — partial
+Operational events are adapted to metric-like queries, allowing reuse of stat/gauge/time-series widgets. This is useful as a UI bridge, but five-step trailing-window semantics need formal tests for empty windows, late/duplicate events, event-time windows, units and aggregation.
+
+Direction: define KPI types, freshness and aggregation. Do not force all business KPIs into Prometheus-like semantics.
+
+### H. Extension SPI — narrow
+MonitoringExtension currently contributes application ID and dashboard definitions only.
+
+Direction: additive, versioned declarative manifest with capability-specific contributions for KPIs, event schemas, alert templates, panel/widget registrations, navigation, permissions and configuration. Do not execute arbitrary third-party code in-process.
+
+### I. Persistence — local only
+The persistence package binds local state through key-value storage and debounce saving. It is not a multi-user repository or server-backed configuration service.
+
+Direction: preserve local mode; add remote repository interfaces/adapters, optimistic concurrency/versioning, schema migrations, conflict behavior, secret references, backup/restore and audit.
+
+### J. Authentication/authorization — partial/client-side
+Useful scoped permission concepts and auth providers exist. The README correctly acknowledges client checks cannot prevent direct backend access. Production hosts must supply an explicit authorization policy.
+
+Direction: server-side authorization for every API/query; OIDC/OAuth2 and service identity; deny-by-default production embedding; durable audit; session revocation/token rotation; cross-tenant negative tests.
+
+### K. Alerting/incident lifecycle — prototype, durability gaps
+The pure-Dart engine is separated from Flutter and has tests. The UI evaluates with a client-side timer and incident history is local. This is not a reliable distributed evaluator.
+
+Direction: server/local data-plane evaluator with single-owner or lease coordination, durable incident state, outbox/retry/idempotent notifications, no-data/stale-data/error policies, rule versioning and tenant-scoped destinations.
+
+### L. Hybrid deployment/federation — absent
+No agent/gateway deployment artifacts, federation, configuration synchronization, signed agent identity, offline operation contracts or data-sharing controls are present in the inspected tree.
+
+Direction: local data plane first, then authenticated federation. Local collection/query/alerting must remain operational while disconnected.
+
+### M. CI/repository governance — incomplete
+The inspected tree contains shell bootstrap/test scripts but no root AGENTS.md and no GitHub Actions workflows. The test script runs provider, core, alerting and console tests; package coverage and static analysis should be formalized in CI.
+
+Direction: root agent/contributor rules; CI for pure Dart and Flutter packages; format/analyze/tests/dependency checks; reproducible toolchain; web and supported desktop/mobile builds; release validation for independently consumable packages.
+
+## 3. Prioritized work
+| Priority | Work | Reason |
+|---|---|---|
+| P0 | CI, static analysis, contributor rules | Reliable change safety |
+| P0 | Server-side query gateway and authorization | Close direct-backend access risk |
+| P0 | Remote persistence contract | Shared administration |
+| P0 | Scope/tenant model review | Avoid security-model lock-in |
+| P1 | Provider resolution and adapter hardening | Reliability and multiple sources |
+| P1 | Durable operational event ingestion | Production KPIs |
+| P1 | Alert evaluator durability | Reliable incidents |
+| P1 | Extension manifest evolution | Reusable application modules |
+| P1 | Self-hosted data-plane packaging | Operational deployment |
+| P2 | Hybrid federation/synchronization | Central management with local autonomy |
+| P2 | Cross-framework SDK | Embed beyond Flutter |
+| P2 | Advanced reporting/SLOs | Broader operational administration |
+
+## 4. Verification limitations
+This audit used repository source and documentation reads. It did not execute Flutter/Dart commands, CI, provider integration tests, browser tests or deployment tests. Runtime findings must be confirmed by tests before being treated as verified defects.
+
+## 5. Acceptance standard
+A milestone is complete only when implementation exists, public contracts/docs agree, tests cover success and failure, tenant/security boundaries are tested, CI evidence is available, migrations are documented, and no existing capability was duplicated unnecessarily.
