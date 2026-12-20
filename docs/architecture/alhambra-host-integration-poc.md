@@ -1,6 +1,6 @@
 # Tarsius × Alhambra Host Integration Proof of Concept
 
-Status: initial adapter scaffold added; runtime integration and toolchain verification remain pending.
+Status: adapter, host example, and lifecycle test scaffold added; CI/toolchain verification remains pending.
 Target: `andalus-ai/tarsius` on top of `andalus-ai/alhambra`.
 This document is based on the inspected public package manifests, APIs and starter-host example in both repositories. It is not a claim that the integration has been compiled or tested.
 
@@ -20,7 +20,7 @@ Alhambra must not depend on Tarsius or import Tarsius-specific domain types.
 
 Compose one existing Tarsius dashboard inside an Alhambra host as a compiled Alhambra plugin. The host supplies authorized monitoring data through Tarsius-owned interfaces. The plugin contributes one view and one navigation entry. The existing standalone Tarsius console continues to work unchanged.
 
-The initial code scaffold now exists in `packages/tarsius_alhambra`: it implements `AlhambraPlugin`, contributes one dashboard view and one navigation entry, and wraps the existing `AopEmbeddedDashboard`. The package pins Alhambra's plugin API to commit `8d503f6c70d42247e6cc20a00b551e8d4b8c07b2`. This is source-level scaffolding only; dependency resolution, compilation, activation in a real host and teardown tests have not yet been run.
+The initial code scaffold now exists in `packages/tarsius_alhambra`: it implements `AlhambraPlugin`, contributes one dashboard view and one navigation entry, and wraps the existing `AopEmbeddedDashboard`. The package pins Alhambra's plugin API to commit `8d503f6c70d42247e6cc20a00b551e8d4b8c07b2`. A minimal host app now lives in `packages/tarsius_alhambra/example`; a package test drives activation and shutdown through `PluginHostLifecycle` and checks owner-scoped contribution cleanup. GitHub Actions now checks the package and builds the example. These checks have not yet completed successfully, so compilation and runtime compatibility remain unverified.
 
 The first vertical slice is intentionally narrow:
 
@@ -120,7 +120,7 @@ A later chart consolidation decision must compare:
 - [x] Adapter contributes exactly one monitoring view and one navigation item.
 - [ ] The view renders an existing Tarsius dashboard without duplicating dashboard/query logic.
 - [ ] A plain Flutter host can still use `tarsius_embed` without importing Alhambra.
-- [ ] Alhambra host can activate and deactivate the Tarsius plugin cleanly.
+- [x] A host example and lifecycle test exercise activation/deactivation through `PluginHostLifecycle` (execution still awaits CI).
 - [ ] Deactivation removes Tarsius-owned contributions and disposes adapter-owned subscriptions.
 - [ ] Tenant/resource authorization remains in the Tarsius service/backend boundary.
 - [ ] No telemetry credentials are embedded in Flutter client configuration.
@@ -140,7 +140,7 @@ A later chart consolidation decision must compare:
 
 1. Resolve and document the Dart/Flutter compatibility floor (the adapter currently declares Alhambra's `^3.13.2` floor).
 2. Verify cross-repository package consumption using the pinned Alhambra commit; in particular, validate Alhambra's internal sibling path dependencies resolve from the Git package source.
-3. Compile `tarsius_alhambra` and add focused widget/activation tests.
-4. Add a small Alhambra host example or integration fixture that activates the adapter.
-5. Verify rendering, host-authorized data injection and teardown.
+3. Run the package CI job: dependency resolution, formatting, analyzer and lifecycle tests.
+4. Run the host example CI job and verify the Flutter web build.
+5. Verify rendering, host-authorized data injection and teardown on a supported host.
 6. Only then consider migrating the Tarsius console shell or downstream application embedding.
