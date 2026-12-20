@@ -15,16 +15,23 @@ final metricsResultProvider = FutureProvider.autoDispose
       ref
           .watch(accessCheckerProvider)
           .require(Permission.metricsQuery, scope: scope);
+      final query = MetricsQuery(
+        expression: renderQuery(spec.expression, scope),
+        range: TimeRange.last(spec.window),
+        step: spec.step,
+      );
+      final remote = ref.watch(monitoringQueryClientProvider);
+      if (remote != null) {
+        return remote.queryMetrics(
+          scope: scope,
+          query: query,
+          providerId: spec.target,
+        );
+      }
       final provider = ref
           .watch(providerRegistryProvider)
           .require<MetricsProvider>(spec.target);
-      return provider.queryMetrics(
-        MetricsQuery(
-          expression: renderQuery(spec.expression, scope),
-          range: TimeRange.last(spec.window),
-          step: spec.step,
-        ),
-      );
+      return provider.queryMetrics(query);
     });
 
 final logsResultProvider = FutureProvider.autoDispose
@@ -34,16 +41,23 @@ final logsResultProvider = FutureProvider.autoDispose
       ref
           .watch(accessCheckerProvider)
           .require(Permission.logsQuery, scope: scope);
+      final query = LogsQuery(
+        expression: renderQuery(spec.expression, scope),
+        range: TimeRange.last(spec.window),
+        limit: spec.limit,
+      );
+      final remote = ref.watch(monitoringQueryClientProvider);
+      if (remote != null) {
+        return remote.queryLogs(
+          scope: scope,
+          query: query,
+          providerId: spec.target,
+        );
+      }
       final provider = ref
           .watch(providerRegistryProvider)
           .require<LogsProvider>(spec.target);
-      return provider.queryLogs(
-        LogsQuery(
-          expression: renderQuery(spec.expression, scope),
-          range: TimeRange.last(spec.window),
-          limit: spec.limit,
-        ),
-      );
+      return provider.queryLogs(query);
     });
 
 /// For traces, [QuerySpec.expression] is the service name filter.
@@ -54,16 +68,23 @@ final tracesResultProvider = FutureProvider.autoDispose
       ref
           .watch(accessCheckerProvider)
           .require(Permission.tracesQuery, scope: scope);
+      final query = TracesQuery(
+        service: renderQuery(spec.expression, scope),
+        range: TimeRange.last(spec.window),
+        limit: spec.limit,
+      );
+      final remote = ref.watch(monitoringQueryClientProvider);
+      if (remote != null) {
+        return remote.queryTraces(
+          scope: scope,
+          query: query,
+          providerId: spec.target,
+        );
+      }
       final provider = ref
           .watch(providerRegistryProvider)
           .require<TracesProvider>(spec.target);
-      return provider.queryTraces(
-        TracesQuery(
-          service: renderQuery(spec.expression, scope),
-          range: TimeRange.last(spec.window),
-          limit: spec.limit,
-        ),
-      );
+      return provider.queryTraces(query);
     });
 
 /// Newest-first operational events; [QuerySpec.expression] is a type pattern
