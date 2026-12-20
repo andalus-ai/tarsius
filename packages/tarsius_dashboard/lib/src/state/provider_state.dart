@@ -46,6 +46,13 @@ class ProviderConfigsNotifier extends Notifier<List<ProviderConfig>> {
   }
 }
 
+/// Optional host-supplied query client. When present, metrics, logs and
+/// traces queries use this client instead of constructing direct providers.
+/// Authorization remains the responsibility of the remote server.
+final monitoringQueryClientProvider = Provider<MonitoringQueryClient?>(
+  (ref) => null,
+);
+
 final providerConfigsProvider =
     NotifierProvider<ProviderConfigsNotifier, List<ProviderConfig>>(
       ProviderConfigsNotifier.new,

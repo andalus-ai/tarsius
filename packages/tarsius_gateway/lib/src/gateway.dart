@@ -1,0 +1,283 @@
+import 'dart:async';
+
+import 'package:tarsius_core/tarsius_core.dart';
+import 'package:tarsius_providers/tarsius_providers.dart';
+
+/// Resolves an opaque bearer token to a principal from a trusted identity
+/// system. Implementations must validate signature, issuer, audience,
+/// expiry/revocation and any required session state before returning.
+abstract interface class GatewayAuthenticator {
+  Future<Principal?> authenticate(String bearerToken);
+}
+
+/// Resolves providers only within a server-authorized scope. Implementations
+/// must load connection secrets from server-side storage, never from requests.
+abstract interface class ScopedProviderResolver {
+  Future<MetricsProvider> metrics(AopScope scope, String? providerId);
+  Future<LogsProvider> logs(AopScope scope, String? providerId);
+  Future<TracesProvider> traces(AopScope scope, String? providerId);
+}
+
+/// Durable, redacted audit sink. Do not include bearer tokens, query payloads,
+/// raw provider errors, or telemetry contents in audit records.
+abstract interface class GatewayAuditSink {
+  Future<void> record(GatewayAuditRecord record);
+}
+
+class GatewayAuditRecord {
+  const GatewayAuditRecord({
+    required this.actorId,
+    required this.permission,
+    required this.scope,
+    required this.outcome,
+    required this.at,
+    this.providerId,
+    this.reasonCode,
+  });
+
+  final String actorId;
+  final Permission permission;
+  final AopScope scope;
+  final String outcome;
+  final DateTime at;
+  final String? providerId;
+  final String? reasonCode;
+}
+
+class GatewayPolicy {
+  const GatewayPolicy({
+    this.maxRange = const Duration(days: 7),
+    this.minMetricsStep = const Duration(seconds: 5),
+    this.maxLogsLimit = 1000,
+    this.maxTracesLimit = 500,
+    this.requestTimeout = const Duration(seconds: 20),
+    this.maxConcurrentPerPrincipal = 4,
+  });
+
+  final Duration maxRange;
+  final Duration maxMetricsStep;
+  final int maxLogsLimit;
+  final int maxTracesLimit;
+  final Duration requestTimeout;
+  final int maxConcurrentPerPrincipal;
+}
+
+/// A process-local concurrency guard. Production deployments with multiple
+/// gateway replicas must replace this with a shared distributed limiter.
+class PrincipalConcurrencyLimiter {
+  PrincipalConcurrencyLimiter({this.maxConcurrent = 4});
+
+  final int maxConcurrent;
+  final Map<String, int> _active = {};
+
+  Future<T> run<T>(String principalId, Future<T> Function() action) async {
+    final active = _active[principalId] ?? 0;
+    if (active >= maxConcurrent) {
+      throw const GatewayException('query_concurrency_limit', 429);
+    }
+    _active[principalId] = active + 1;
+    try {
+      return await action();
+    } finally {
+      final remaining = (_active[principalId] ?? 1) - 1;
+      if (remaining == 0) {
+        _active.remove(principalId);
+      } else {
+        _active[principalId] = remaining;
+      }
+    }
+  }
+}
+
+class GatewayException implements Exception {
+  const GatewayException(this.code, this.statusCode);
+  final String code;
+  final int statusCode;
+
+  @override
+  String toString() => 'GatewayException($code, $statusCode)';
+}
+
+/// Framework-neutral application service. Bind this to Shelf, Dart Frog,
+/// Alhambra server routes, or another HTTP framework at the composition edge.
+class MonitoringQueryGateway {
+  MonitoringQueryGateway({
+    required GatewayAuthenticator authenticator,
+    required ScopedProviderResolver providers,
+    required GatewayAuditSink audit,
+    GatewayPolicy policy = const GatewayPolicy(),
+    PrincipalConcurrencyLimiter? limiter,
+    DateTime Function()? clock,
+  })  : _authenticator = authenticator,
+        _providers = providers,
+        _audit = audit,
+        _policy = policy,
+        _limiter = limiter ??
+            PrincipalConcurrencyLimiter(
+              maxConcurrent: policy.maxConcurrentPerPrincipal,
+            ),
+        _clock = clock ?? DateTime.now;
+
+  final GatewayAuthenticator _authenticator;
+  final ScopedProviderResolver _providers;
+  final GatewayAuditSink _audit;
+  final GatewayPolicy _policy;
+  final PrincipalConcurrencyLimiter _limiter;
+  final DateTime Function() _clock;
+
+  Future<Principal> _principal(String bearerToken) async {
+    if (bearerToken.trim().isEmpty) {
+      throw const GatewayException('unauthenticated', 401);
+    }
+    final principal = await _authenticator.authenticate(bearerToken);
+    if (principal == null) {
+      throw const GatewayException('unauthenticated', 401);
+    }
+    return principal;
+  }
+
+  void _validateScope(AopScope scope) {
+    if (scope.organizationId.trim().isEmpty ||
+        scope.applicationId.trim().isEmpty ||
+        scope.environmentId.trim().isEmpty) {
+      throw const GatewayException('invalid_scope', 400);
+    }
+  }
+
+  void _validateRange(TimeRange range) {
+    final now = _clock().toUtc();
+    final from = range.from.toUtc();
+    final to = range.to.toUtc();
+    if (from.isAfter(to) ||
+        to.isAfter(now.add(const Duration(minutes: 5))) ||
+        range.duration <= Duration.zero ||
+        range.duration > _policy.maxRange) {
+      throw const GatewayException('query_range_rejected', 400);
+    }
+  }
+
+  void _authorize(Principal principal, Permission permission, AopScope scope) {
+    if (!PolicyAccessChecker(principal).can(permission, scope: scope)) {
+      throw GatewayException('forbidden', 403);
+    }
+  }
+
+  Future<T> _execute<T>({
+    required Principal principal,
+    required Permission permission,
+    required AopScope scope,
+    required String? providerId,
+    required Future<T> Function() action,
+  }) async {
+    final started = _clock().toUtc();
+    String outcome = 'denied';
+    String? reason;
+    try {
+      _authorize(principal, permission, scope);
+      final result = await _limiter.run(
+        principal.id,
+        () => action().timeout(_policy.requestTimeout),
+      );
+      outcome = 'success';
+      return result;
+    } on GatewayException catch (e) {
+      reason = e.code;
+      rethrow;
+    } on AccessDeniedException {
+      reason = 'forbidden';
+      throw GatewayException('forbidden', 403);
+    } on TimeoutException {
+      reason = 'upstream_timeout';
+      throw const GatewayException('upstream_timeout', 504);
+    } on ProviderException {
+      reason = 'provider_unavailable';
+      throw const GatewayException('provider_unavailable', 502);
+    } on Exception {
+      reason = 'upstream_failure';
+      throw const GatewayException('upstream_failure', 502);
+    } finally {
+      await _audit.record(GatewayAuditRecord(
+        actorId: principal.id,
+        permission: permission,
+        scope: scope,
+        providerId: providerId,
+        outcome: outcome,
+        reasonCode: reason,
+        at: started,
+      ));
+    }
+  }
+
+  Future<MetricsResult> queryMetrics({
+    required String bearerToken,
+    required AopScope scope,
+    required MetricsQuery query,
+    String? providerId,
+  }) async {
+    final principal = await _principal(bearerToken);
+    _validateScope(scope);
+    _validateRange(query.range);
+    if (query.step < _policy.maxMetricsStep ||
+        query.step <= Duration.zero) {
+      // A smaller step means more samples and is intentionally rejected.
+      throw const GatewayException('query_step_rejected', 400);
+    }
+    if (query.expression.trim().isEmpty || query.expression.length > 4096) {
+      throw const GatewayException('invalid_query', 400);
+    }
+    return _execute(
+      principal: principal,
+      permission: Permission.metricsQuery,
+      scope: scope,
+      providerId: providerId,
+      action: () async => (await _providers.metrics(scope, providerId))
+          .queryMetrics(query),
+    );
+  }
+
+  Future<LogsResult> queryLogs({
+    required String bearerToken,
+    required AopScope scope,
+    required LogsQuery query,
+    String? providerId,
+  }) async {
+    final principal = await _principal(bearerToken);
+    _validateScope(scope);
+    _validateRange(query.range);
+    if (query.limit < 1 || query.limit > _policy.maxLogsLimit ||
+        query.expression.length > 4096) {
+      throw const GatewayException('query_limit_rejected', 400);
+    }
+    return _execute(
+      principal: principal,
+      permission: Permission.logsQuery,
+      scope: scope,
+      providerId: providerId,
+      action: () async =>
+          (await _providers.logs(scope, providerId)).queryLogs(query),
+    );
+  }
+
+  Future<TracesResult> queryTraces({
+    required String bearerToken,
+    required AopScope scope,
+    required TracesQuery query,
+    String? providerId,
+  }) async {
+    final principal = await _principal(bearerToken);
+    _validateScope(scope);
+    _validateRange(query.range);
+    if (query.limit < 1 || query.limit > _policy.maxTracesLimit ||
+        query.service.length > 512) {
+      throw const GatewayException('query_limit_rejected', 400);
+    }
+    return _execute(
+      principal: principal,
+      permission: Permission.tracesQuery,
+      scope: scope,
+      providerId: providerId,
+      action: () async =>
+          (await _providers.traces(scope, providerId)).queryTraces(query),
+    );
+  }
+}

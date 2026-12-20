@@ -1,0 +1,13 @@
+name: tarsius_gateway
+description: Framework-neutral authenticated server-side telemetry query gateway for Tarsius.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.5.0
+dependencies:
+  tarsius_core:
+    path: ../tarsius_core
+  tarsius_providers:
+    path: ../tarsius_providers
+dev_dependencies:
+  test: ^1.25.0

@@ -17,3 +17,17 @@ dependencies:
       path: packages/alhambra_plugin_api
   tarsius_embed:
     path: ../tarsius_embed
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  alhambra_plugin_runtime:
+    git:
+      url: https://github.com/andalus-ai/alhambra.git
+      ref: 8d503f6c70d42247e6cc20a00b551e8d4b8c07b2
+      path: packages/alhambra_plugin_runtime
+  alhambra_plugin_host:
+    git:
+      url: https://github.com/andalus-ai/alhambra.git
+      ref: 8d503f6c70d42247e6cc20a00b551e8d4b8c07b2
+      path: packages/alhambra_plugin_host

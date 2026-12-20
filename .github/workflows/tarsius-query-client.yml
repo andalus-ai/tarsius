@@ -1,0 +1,97 @@
+name: Tarsius Query Client Integration
+
+on:
+  push:
+    paths:
+      - 'packages/tarsius_core/**'
+      - 'packages/tarsius_dashboard/**'
+      - 'packages/tarsius_embed/**'
+      - 'packages/tarsius_http_client/**'
+      - 'packages/tarsius_gateway/**'
+      - '.github/workflows/tarsius-query-client.yml'
+  pull_request:
+    paths:
+      - 'packages/tarsius_core/**'
+      - 'packages/tarsius_dashboard/**'
+      - 'packages/tarsius_embed/**'
+      - 'packages/tarsius_http_client/**'
+      - 'packages/tarsius_gateway/**'
+      - '.github/workflows/tarsius-query-client.yml'
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/tarsius_core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - run: dart pub get
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: dart analyze
+      - run: dart test
+
+  dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/tarsius_dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
+
+  embed:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/tarsius_embed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
+
+  http-client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/tarsius_http_client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - run: dart pub get
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: dart analyze
+      - run: dart test
+
+  gateway:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/tarsius_gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - run: dart pub get
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: dart analyze
+      - run: dart test

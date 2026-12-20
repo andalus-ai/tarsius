@@ -1,10 +1,11 @@
 # Tarsius Implementation Gap Analysis
 
 Audit date: 2026-12-20
-Baseline: main at ff83f93aacbfb0e5da24ade6f3b69fb58db9b208
-Scope: repository tree, README, and selected core/provider/embed/persistence/alerting contracts. Source inspection only; no local build or runtime verification.
+Baseline: source review of current `main`; this is a qualitative architecture audit, not a runtime verification.
+Scope: repository tree, architecture docs, and selected core/provider/embed/persistence/alerting contracts.
 
 ## 1. Existing foundation
+
 The repository already contains a meaningful Flutter/Dart modular implementation:
 - Standalone Flutter console.
 - Pure-Dart core domain and signal-specific provider SPIs.
@@ -18,13 +19,14 @@ The repository already contains a meaningful Flutter/Dart modular implementation
 - Pure-Dart alert engine, Flutter alert UI and webhook notification channel.
 - Local key/value persistence with separate secret storage.
 - Gamelan and Syirkah dashboard extensions.
+- Alhambra host adapter and a minimal host example.
 
 Preserve these implementations and improve their contracts rather than replacing them.
 
 ## 2. Findings
 
 ### A. Backend/control plane — absent
-No server application, API gateway/BFF, durable multi-user control plane, or deployment control service exists in the inspected tree. The README describes a remote auth API contract but no server implementation is present.
+No server application, API gateway/BFF, durable multi-user control plane, or deployment control service exists in the inspected tree.
 
 Impact: no trusted server-side authorization boundary, central registry, shared dashboard persistence, secure provider query proxy, or configuration federation.
 
@@ -36,6 +38,8 @@ The HTTP provider base sends bearer tokens from client-side provider configurati
 Impact: backend endpoints may be exposed; CORS is not authorization; client-held credentials can be extracted; direct provider access bypasses Tarsius RBAC.
 
 Direction: authenticated server-side query gateway; local gateway for self-hosted/hybrid; provider secrets remain server-side.
+
+A transport-neutral query SPI, dashboard/embed remote routing, a pure-Dart HTTP client adapter, and a framework-neutral server gateway application service are implemented. The gateway enforces trusted-principal RBAC checks, query bounds, scoped provider resolution, process-local concurrency limits, upstream timeouts, and redacted audit records. A production HTTP binding, identity-provider adapter, secret-backed provider resolver, durable audit store, and distributed quotas are not yet implemented. See [Authorized Monitoring Query Boundary](authorized-monitoring-query-boundary.md).
 
 ### C. Tenant/resource model — partial
 AopScope models organization/application/environment. RoleAssignment adds optional organization/application/environment scoping. No complete first-class tenant, deployment, service, component or resource registry exists in the inspected core model.
@@ -75,7 +79,7 @@ The persistence package binds local state through key-value storage and debounce
 Direction: preserve local mode; add remote repository interfaces/adapters, optimistic concurrency/versioning, schema migrations, conflict behavior, secret references, backup/restore and audit.
 
 ### J. Authentication/authorization — partial/client-side
-Useful scoped permission concepts and auth providers exist. The README correctly acknowledges client checks cannot prevent direct backend access. Production hosts must supply an explicit authorization policy.
+Useful scoped permission concepts and auth providers exist. Client checks cannot prevent direct backend access. Production hosts must supply an explicit authorization policy, and the server must authorize every query independently.
 
 Direction: server-side authorization for every API/query; OIDC/OAuth2 and service identity; deny-by-default production embedding; durable audit; session revocation/token rotation; cross-tenant negative tests.
 
@@ -85,22 +89,30 @@ The pure-Dart engine is separated from Flutter and has tests. The UI evaluates w
 Direction: server/local data-plane evaluator with single-owner or lease coordination, durable incident state, outbox/retry/idempotent notifications, no-data/stale-data/error policies, rule versioning and tenant-scoped destinations.
 
 ### L. Hybrid deployment/federation — absent
-No agent/gateway deployment artifacts, federation, configuration synchronization, signed agent identity, offline operation contracts or data-sharing controls are present in the inspected tree.
+No agent/gateway deployment artifacts, federation, configuration synchronization, signed agent identity, offline operation contracts or data-sharing controls are present.
 
 Direction: local data plane first, then authenticated federation. Local collection/query/alerting must remain operational while disconnected.
 
-### M. CI/repository governance — incomplete
-The inspected tree contains shell bootstrap/test scripts but no root AGENTS.md and no GitHub Actions workflows. The test script runs provider, core, alerting and console tests; package coverage and static analysis should be formalized in CI.
+### M. CI/repository governance — partial
+GitHub Actions workflows now exist for the Alhambra adapter and its host example. Their existence does not establish that all packages are covered or that the latest runs have passed. A full repository CI matrix, dependency/release checks, and reproducible toolchain policy remain outstanding.
 
-Direction: root agent/contributor rules; CI for pure Dart and Flutter packages; format/analyze/tests/dependency checks; reproducible toolchain; web and supported desktop/mobile builds; release validation for independently consumable packages.
+Direction: maintain contributor rules; CI for all pure Dart and Flutter packages; format/analyze/tests/dependency checks; reproducible toolchain; web and supported desktop/mobile builds; release validation for independently consumable packages.
+
+The HTTP client package has focused request/response and failure tests and is
+included in the query-client GitHub Actions workflow. Workflow inclusion is
+not proof of a passing run; verify the run before treating the package as
+validated.
+
+The gateway package is included in the query-client GitHub Actions workflow with focused authorization, validation, routing, audit, and concurrency tests. Workflow inclusion is not proof of a passing run; verify the run before treating the package as validated.
 
 ## 3. Prioritized work
+
 | Priority | Work | Reason |
 |---|---|---|
-| P0 | CI, static analysis, contributor rules | Reliable change safety |
-| P0 | Server-side query gateway and authorization | Close direct-backend access risk |
-| P0 | Remote persistence contract | Shared administration |
+| P0 | Authenticated server-side query gateway and authorization | Close direct-backend access risk |
 | P0 | Scope/tenant model review | Avoid security-model lock-in |
+| P0 | Remote persistence contract | Shared administration |
+| P0 | Complete CI matrix and contributor governance | Reliable change safety |
 | P1 | Provider resolution and adapter hardening | Reliability and multiple sources |
 | P1 | Durable operational event ingestion | Production KPIs |
 | P1 | Alert evaluator durability | Reliable incidents |
@@ -111,7 +123,16 @@ Direction: root agent/contributor rules; CI for pure Dart and Flutter packages; 
 | P2 | Advanced reporting/SLOs | Broader operational administration |
 
 ## 4. Verification limitations
-This audit used repository source and documentation reads. It did not execute Flutter/Dart commands, CI, provider integration tests, browser tests or deployment tests. Runtime findings must be confirmed by tests before being treated as verified defects.
+
+This audit used repository source and documentation reads. It did not execute
+Flutter/Dart commands, provider integration tests, browser tests or deployment
+tests. The Alhambra adapter CI and example build must be treated as pending
+until a successful GitHub Actions result is observed. Runtime findings must be
+confirmed by tests before being treated as verified defects.
 
 ## 5. Acceptance standard
-A milestone is complete only when implementation exists, public contracts/docs agree, tests cover success and failure, tenant/security boundaries are tested, CI evidence is available, migrations are documented, and no existing capability was duplicated unnecessarily.
+
+A milestone is complete only when implementation exists, public contracts/docs
+agree, tests cover success and failure, tenant/security boundaries are tested,
+CI evidence is available, migrations are documented, and no existing capability
+was duplicated unnecessarily.

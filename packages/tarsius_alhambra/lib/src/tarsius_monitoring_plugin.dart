@@ -74,4 +74,10 @@ final class TarsiusMonitoringPlugin implements AlhambraPlugin {
       ),
     );
   }
+
+  @override
+  Future<void> deactivate(PluginContext context) async {
+    // Alhambra's PluginManager removes all contributions owned by pluginId
+    // after this hook completes. No adapter-owned resources need disposal.
+  }
 }

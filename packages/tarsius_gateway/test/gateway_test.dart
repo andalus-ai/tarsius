@@ -1,0 +1,209 @@
+import 'dart:async';
+
+import 'package:test/test.dart';
+import 'package:tarsius_core/tarsius_core.dart';
+import 'package:tarsius_gateway/tarsius_gateway.dart';
+import 'package:tarsius_providers/tarsius_providers.dart';
+
+const scope = AopScope(
+  organizationId: 'org-a',
+  applicationId: 'app-a',
+  environmentId: 'prod',
+);
+final now = DateTime.utc(2026, 12, 20, 12);
+final queryRange = TimeRange(
+  from: now.subtract(const Duration(minutes: 10)),
+  to: now,
+);
+
+class FakeAuthenticator implements GatewayAuthenticator {
+  FakeAuthenticator(this.principal);
+  final Principal? principal;
+  @override
+  Future<Principal?> authenticate(String bearerToken) async =>
+      bearerToken == 'valid' ? principal : null;
+}
+
+class FakeMetrics implements MetricsProvider {
+  int calls = 0;
+  @override
+  Future<MetricsResult> queryMetrics(MetricsQuery query) async {
+    calls++;
+    return const MetricsResult(series: []);
+  }
+}
+
+class FakeResolver implements ScopedProviderResolver {
+  final metricsProvider = FakeMetrics();
+  int resolutions = 0;
+  @override
+  Future<MetricsProvider> metrics(AopScope scope, String? providerId) async {
+    resolutions++;
+    return metricsProvider;
+  }
+  @override
+  Future<LogsProvider> logs(AopScope scope, String? providerId) =>
+      throw UnimplementedError();
+  @override
+  Future<TracesProvider> traces(AopScope scope, String? providerId) =>
+      throw UnimplementedError();
+}
+
+class FakeAudit implements GatewayAuditSink {
+  final records = <GatewayAuditRecord>[];
+  @override
+  Future<void> record(GatewayAuditRecord record) async => records.add(record);
+}
+
+Principal principalFor(AopScope allowedScope) => Principal(
+  id: 'user-1',
+  displayName: 'Test User',
+  assignments: [
+    RoleAssignment(
+      roleId: 'viewer',
+      organizationId: allowedScope.organizationId,
+      applicationId: allowedScope.applicationId,
+      environmentId: allowedScope.environmentId,
+    ),
+  ],
+);
+
+void main() {
+  late FakeResolver resolver;
+  late FakeAudit audit;
+  late MonitoringQueryGateway gateway;
+
+  setUp(() {
+    resolver = FakeResolver();
+    audit = FakeAudit();
+    gateway = MonitoringQueryGateway(
+      authenticator: FakeAuthenticator(principalFor(scope)),
+      providers: resolver,
+      audit: audit,
+      clock: () => now,
+    );
+  });
+
+  test('rejects missing and invalid bearer tokens', () async {
+    await expectLater(
+      gateway.queryMetrics(
+        bearerToken: '',
+        scope: scope,
+        query: MetricsQuery(
+          expression: 'up',
+          range: queryRange,
+          step: const Duration(seconds: 15),
+        ),
+      ),
+      throwsA(isA<GatewayException>()
+          .having((e) => e.statusCode, 'status', 401)),
+    );
+    await expectLater(
+      gateway.queryMetrics(
+        bearerToken: 'wrong',
+        scope: scope,
+        query: MetricsQuery(
+          expression: 'up',
+          range: queryRange,
+          step: const Duration(seconds: 15),
+        ),
+      ),
+      throwsA(isA<GatewayException>()
+          .having((e) => e.code, 'code', 'unauthenticated')),
+    );
+    expect(resolver.resolutions, 0);
+  });
+
+  test('authorizes scope before resolving provider and audits denial', () async {
+    const otherScope = AopScope(
+      organizationId: 'org-b',
+      applicationId: 'app-b',
+      environmentId: 'prod',
+    );
+    await expectLater(
+      gateway.queryMetrics(
+        bearerToken: 'valid',
+        scope: otherScope,
+        query: MetricsQuery(
+          expression: 'up',
+          range: queryRange,
+          step: const Duration(seconds: 15),
+        ),
+      ),
+      throwsA(isA<GatewayException>()
+          .having((e) => e.statusCode, 'status', 403)),
+    );
+    expect(resolver.resolutions, 0);
+    expect(audit.records.single.outcome, 'denied');
+    expect(audit.records.single.reasonCode, 'forbidden');
+  });
+
+  test('routes authorized metrics query and audits success', () async {
+    final result = await gateway.queryMetrics(
+      bearerToken: 'valid',
+      scope: scope,
+      providerId: 'prom-primary',
+      query: MetricsQuery(
+        expression: 'up',
+        range: queryRange,
+        step: const Duration(seconds: 15),
+      ),
+    );
+    expect(result.series, isEmpty);
+    expect(resolver.resolutions, 1);
+    expect(resolver.metricsProvider.calls, 1);
+    expect(audit.records.single.outcome, 'success');
+    expect(audit.records.single.providerId, 'prom-primary');
+  });
+
+  test('rejects excessive time range before provider resolution', () async {
+    await expectLater(
+      gateway.queryMetrics(
+        bearerToken: 'valid',
+        scope: scope,
+        query: MetricsQuery(
+          expression: 'up',
+          range: TimeRange(
+            from: now.subtract(const Duration(days: 8)),
+            to: now,
+          ),
+          step: const Duration(seconds: 15),
+        ),
+      ),
+      throwsA(isA<GatewayException>()
+          .having((e) => e.code, 'code', 'query_range_rejected')),
+    );
+    expect(resolver.resolutions, 0);
+  });
+
+  test('rejects too-fine metrics step and oversized query', () async {
+    await expectLater(
+      gateway.queryMetrics(
+        bearerToken: 'valid',
+        scope: scope,
+        query: MetricsQuery(
+          expression: 'up',
+          range: queryRange,
+          step: const Duration(seconds: 1),
+        ),
+      ),
+      throwsA(isA<GatewayException>()
+          .having((e) => e.code, 'code', 'query_step_rejected')),
+    );
+    expect(resolver.resolutions, 0);
+  });
+
+  test('concurrency limiter rejects excess work for a principal', () async {
+    final limiter = PrincipalConcurrencyLimiter(maxConcurrent: 1);
+    final gate = Completer<void>();
+    final first = limiter.run('user-1', () => gate.future);
+    await Future<void>.delayed(Duration.zero);
+    await expectLater(
+      limiter.run('user-1', () async => 'second'),
+      throwsA(isA<GatewayException>()
+          .having((e) => e.code, 'code', 'query_concurrency_limit')),
+    );
+    gate.complete();
+    await first;
+  });
+}
