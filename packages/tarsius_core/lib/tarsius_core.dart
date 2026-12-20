@@ -4,6 +4,7 @@ export 'src/audit.dart';
 export 'src/auth_spi.dart';
 export 'src/dashboard_model.dart';
 export 'src/dashboard_ops.dart';
+export 'src/deployment_profile.dart';
 export 'src/event_store.dart';
 export 'src/extension_spi.dart';
 export 'src/key_value_store.dart';
