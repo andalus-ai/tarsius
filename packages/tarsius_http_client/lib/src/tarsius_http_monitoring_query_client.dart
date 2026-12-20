@@ -74,7 +74,15 @@ class TarsiusHttpMonitoringQueryClient implements MonitoringQueryClient {
     Map<String, Object?> query,
     String? providerId,
   ) async {
-    final token = await _accessTokenProvider().timeout(timeout);
+    String? token;
+    try {
+      token = await _accessTokenProvider().timeout(timeout);
+    } on TimeoutException {
+      throw const MonitoringApiException(
+        code: 'credential_timeout',
+        retryable: true,
+      );
+    }
     if (token == null || token.trim().isEmpty) {
       throw const MonitoringApiException(code: 'missing_credentials');
     }
