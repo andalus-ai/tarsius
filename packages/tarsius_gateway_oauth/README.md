@@ -24,7 +24,7 @@ role model, or Flutter dependency.
    issuer, expiry, revocation and token status.
 2. Tarsius checks `active`, the exact configured issuer, the expected API
    audience, subject and time claims in the introspection response.
-3. `OidcPrincipalDirectory` resolves the issuer + subject pair to a
+3. `GatewayPrincipalDirectory` resolves the issuer + subject pair to a
    Tarsius-owned `Principal`. Role assignments are loaded from that trusted
    directory, never copied from arbitrary token role/assignment claims.
 4. `MonitoringQueryGateway` applies Tarsius RBAC to the resulting principal.
@@ -55,7 +55,7 @@ rotation, or user provisioning. Those belong in separate optional adapters
 or the host identity provider. Do not treat an ID token as an API bearer
 access token.
 
-The directory is responsible for mapping external identities to active
+The shared gateway principal directory is responsible for mapping external identities to active
 Tarsius principals and grants, including tenant/resource membership. Unknown
 subjects must return null. Never fall back to a default or administrator
 principal.

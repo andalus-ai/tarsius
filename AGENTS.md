@@ -23,7 +23,8 @@ The existing repository is the source of truth. Extend and consolidate existing 
 - tarsius_persistence owns storage adapters/binding. Preserve local mode, add remote persistence without making local preferences the production source of truth.
 - tarsius_auth owns Flutter authentication/session UI and client-side access integration. Server-side authorization remains mandatory.
 - tarsius_gateway owns framework-neutral server query authorization; optional `tarsius_gateway_*` packages adapt trusted identity, HTTP, persistence, and deployment services without duplicating core principals or RBAC.
-- `tarsius_gateway_oauth` validates access-token status through OAuth 2.0 introspection and resolves issuer/subject through a trusted server-side principal directory. Never map arbitrary token role claims directly to Tarsius permissions.
+- `tarsius_gateway` owns the shared `GatewayPrincipalDirectory` SPI for mapping verified external issuer/subject identities to Tarsius-owned principals.
+- `tarsius_gateway_oauth` validates access-token status through OAuth 2.0 introspection; `tarsius_gateway_oidc` validates signed JWT access tokens through OIDC discovery and JWKS. Both resolve identities through `GatewayPrincipalDirectory`; never map arbitrary token role claims directly to Tarsius permissions.
 - tarsius_embed owns Flutter embedding and isolated host state. Do not couple it to console-only navigation.
 - apps/console composes packages; domain logic should not migrate into the console.
 - New backend, agent, gateway, or cross-framework SDK modules must have explicit dependency boundaries and must not force Flutter dependencies into pure-Dart contracts.

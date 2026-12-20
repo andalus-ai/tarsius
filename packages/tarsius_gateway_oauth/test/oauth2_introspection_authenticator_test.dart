@@ -21,6 +21,7 @@ void main() {
       final directory = _Directory(principal);
       final client = MockClient((request) async {
         expect(request.method, 'POST');
+        expect(request.followRedirects, isFalse);
         expect(request.url, Uri.parse('https://id.example.test/introspect'));
         expect(request.headers['content-type'], contains('application/x-www-form-urlencoded'));
         expect(request.headers['authorization'], startsWith('Basic '));
@@ -138,7 +139,7 @@ OAuth2IntrospectionAuthenticator _auth(
   clock: () => now,
 );
 
-class _Directory implements OidcPrincipalDirectory {
+class _Directory implements GatewayPrincipalDirectory {
   _Directory(this.principal);
   final Principal? principal;
   String? issuer;

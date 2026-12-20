@@ -3,11 +3,22 @@ import 'dart:async';
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_providers/tarsius_providers.dart';
 
-/// Resolves an opaque bearer token to a principal from a trusted identity
+/// Resolves an access bearer token to a principal from a trusted identity
 /// system. Implementations must validate signature, issuer, audience,
 /// expiry/revocation and any required session state before returning.
 abstract interface class GatewayAuthenticator {
   Future<Principal?> authenticate(String bearerToken);
+}
+
+/// Maps a cryptographically authenticated external identity to Tarsius-owned
+/// authorization data. Implementations must use the exact issuer + subject
+/// pair and load active role assignments from a trusted server-side source.
+/// Never derive Tarsius permissions directly from token claims.
+abstract interface class GatewayPrincipalDirectory {
+  Future<Principal?> resolve({
+    required String issuer,
+    required String subject,
+  });
 }
 
 /// Resolves providers only within a server-authorized scope. Implementations

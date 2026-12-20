@@ -28,11 +28,13 @@ The optional `tarsius_gateway_shelf` package provides a Shelf HTTP binding for t
 
 This is an application service, not a complete HTTP server. Optional adapters
 are kept outside this package: `tarsius_gateway_shelf` supplies the Shelf HTTP
-binding, and `tarsius_gateway_oauth` supplies OAuth 2.0 RFC 7662 token
-introspection. The OAuth adapter delegates cryptographic token validation and
-revocation to the authorization server, then maps the verified issuer +
-subject through a trusted Tarsius principal directory. It does not implement
-OIDC discovery or local JWT/JWKS verification.
+binding, `tarsius_gateway_oauth` supplies OAuth 2.0 RFC 7662 token
+introspection, and `tarsius_gateway_oidc` supplies OIDC discovery plus local
+JWT/JWKS access-token verification. Both map verified issuer + subject through the shared
+`GatewayPrincipalDirectory` SPI. The introspection adapter delegates
+cryptographic token validation and revocation to the authorization server;
+the JWKS adapter verifies signatures locally and cannot observe revocation
+immediately.
 
 Durable audit storage, distributed rate limiting, provider-secret storage,
 organization/resource existence validation, and production deployment
@@ -40,9 +42,9 @@ hardening must still be supplied by the composition root.
 
 ## Integration sequence
 
-1. Configure `OAuth2IntrospectionAuthenticator` with the trusted authorization
-   server and a server-owned `OidcPrincipalDirectory`, or supply another
-   `GatewayAuthenticator` implementation for providers without introspection.
+1. Choose `OAuth2IntrospectionAuthenticator` for opaque tokens or online
+   revocation checks, or `OidcJwksAuthenticator` for signed JWT access tokens.
+   Both require a server-owned `GatewayPrincipalDirectory`.
 2. Implement `ScopedProviderResolver` against server-side provider metadata
    and secret storage.
 3. Implement a durable `GatewayAuditSink`.

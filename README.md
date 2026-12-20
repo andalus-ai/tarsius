@@ -18,6 +18,11 @@ Flutter app.
 | `packages/tarsius_dashboard` | yes | Riverpod state, panel registry, dashboard grid, scope/refresh controls |
 | `packages/tarsius_ui` | yes | Visuals: Tenun-backed time-series chart and gauge, stat, badge, cards (no Riverpod) |
 | `packages/tarsius_providers` | no | Prometheus / Loki / Tempo adapters, simulated provider, registry |
+| `packages/tarsius_gateway` | no | Framework-neutral server query gateway, authorization and trusted principal-directory SPI |
+| `packages/tarsius_gateway_oauth` | no | OAuth 2.0 token-introspection authenticator |
+| `packages/tarsius_gateway_oidc` | no | OIDC discovery and JWKS-backed JWT access-token authenticator |
+| `packages/tarsius_gateway_shelf` | no | Optional Shelf HTTP binding for gateway routes |
+| `packages/tarsius_http_client` | no | Remote `MonitoringQueryClient` HTTP adapter |
 | `packages/tarsius_core` | no | Domain model, query contracts, provider & extension SPIs |
 
 ## Key design points
@@ -72,7 +77,7 @@ users, audit and data reset are *global* permissions: only an unscoped assignmen
   setup with no default password, lock-out with back-off, session token in secure storage, last-admin
   protection, user admin UI), `RemoteAuthProvider` (your server/BFF: `POST /auth/login`,
   `GET /auth/session`, `POST /auth/logout` — see its doc comment), `StaticAuthProvider` (dev:
-  `--dart-define=AOP_AUTH_OFF=true`, runs as admin, never ship). OIDC would implement the same SPI.
+  `--dart-define=AOP_AUTH_OFF=true`, runs as admin, never ship). A browser-based OIDC sign-in provider would implement this client SPI separately; the gateway OIDC adapter below validates API access tokens on the server.
 - **Enforcement points:** navigation, edit/manage controls, scope selector (only permitted apps/environments),
   query providers (`AccessDeniedException` in panels), alert evaluation (rules outside your access are skipped)
   and incident lists. Feature packages only know `AccessChecker`; embeds default to allow-all.
@@ -81,6 +86,34 @@ users, audit and data reset are *global* permissions: only an unscoped assignmen
 - **Honest limits:** client-side checks guard the UI and queries issued by this app; they cannot stop someone
   who calls Prometheus/Loki directly. Real enforcement needs the server/BFF to validate the session token and
   apply the same roles. Local persistence (dashboards, rules) is per device, not per user.
+
+## Server-side query gateway
+
+The pure-Dart `tarsius_gateway` package applies Tarsius RBAC to server-side
+metrics, logs and traces queries. It exposes `GatewayAuthenticator`,
+`GatewayPrincipalDirectory`, `ScopedProviderResolver`, and
+`GatewayAuditSink` contracts without depending on Flutter or an HTTP
+framework.
+
+Choose one optional server authenticator at the composition root:
+
+- `tarsius_gateway_oauth`: OAuth 2.0 RFC 7662 introspection for opaque tokens
+  or providers where online revocation checks are required.
+- `tarsius_gateway_oidc`: OIDC discovery and local JWT access-token signature
+  verification against a bounded JWKS cache, with refresh on unknown key IDs.
+  Local JWT verification does not provide immediate revocation.
+- `tarsius_gateway_shelf`: optional Shelf binding for the versioned query
+  routes. Other server frameworks can bind the same gateway service directly.
+
+Both identity adapters resolve the verified issuer + subject through the
+shared `GatewayPrincipalDirectory`; role and scope grants remain Tarsius-owned
+and are never copied from arbitrary token claims. The host must still provide
+a trusted principal directory, scope/resource grant validation, server-side
+provider secrets, durable audit storage, and distributed quotas. These
+packages do not by themselves constitute a complete production BFF.
+
+See [Authorized Monitoring Query Boundary](docs/architecture/authorized-monitoring-query-boundary.md)
+and the package READMEs for integration and security constraints.
 
 ## Dashboard editor
 `tarsius_editor` edits user dashboards in place (edit/toggle in the Dashboards toolbar): add a panel (type picker →

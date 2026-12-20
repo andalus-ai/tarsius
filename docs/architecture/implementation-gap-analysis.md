@@ -1,6 +1,6 @@
 # Tarsius Implementation Gap Analysis
 
-Audit date: 2026-12-20
+Audit date: 2026-12-21
 Baseline: source review of current `main`; this is a qualitative architecture audit, not a runtime verification.
 Scope: repository tree, architecture docs, and selected core/provider/embed/persistence/alerting contracts.
 
@@ -39,7 +39,7 @@ Impact: backend endpoints may be exposed; CORS is not authorization; client-held
 
 Direction: authenticated server-side query gateway; local gateway for self-hosted/hybrid; provider secrets remain server-side.
 
-A transport-neutral query SPI, dashboard/embed remote routing, a pure-Dart HTTP client adapter, and a framework-neutral server gateway application service are implemented. The gateway enforces trusted-principal RBAC checks, query bounds, scoped provider resolution, process-local concurrency limits, upstream timeouts, and redacted audit records. An optional Shelf HTTP binding now maps the HTTP client contract to the framework-neutral gateway with bounded request parsing and safe response mapping. An optional OAuth 2.0 introspection adapter now validates active status, issuer, API audience, expiry and not-before claims, then resolves issuer + subject through a trusted Tarsius principal directory. It does not implement OIDC discovery or local JWT/JWKS verification. Secret-backed provider resolver, durable audit store, distributed quotas, and live HTTP-client integration tests remain outstanding. See [Authorized Monitoring Query Boundary](authorized-monitoring-query-boundary.md).
+A transport-neutral query SPI, dashboard/embed remote routing, a pure-Dart HTTP client adapter, and a framework-neutral server gateway application service are implemented. The gateway enforces trusted-principal RBAC checks, query bounds, scoped provider resolution, process-local concurrency limits, upstream timeouts, and redacted audit records. An optional Shelf HTTP binding now maps the HTTP client contract to the framework-neutral gateway with bounded request parsing and safe response mapping. An optional OAuth 2.0 introspection adapter validates active status, issuer, API audience, expiry and not-before claims. An optional OIDC adapter performs discovery, local JWT signature verification against a bounded JWKS cache, and unknown-key refresh for rotation. Both resolve issuer + subject through the shared `GatewayPrincipalDirectory` SPI; Tarsius roles are never copied from token claims. Authorization-code/PKCE login and refresh-token lifecycle remain outside these gateway packages. Secret-backed provider resolver, resource-grant validation, durable audit store, distributed quotas, JWT revocation strategy, and live HTTP-client integration tests remain outstanding. See [Authorized Monitoring Query Boundary](authorized-monitoring-query-boundary.md).
 
 ### C. Tenant/resource model — partial
 AopScope models organization/application/environment. RoleAssignment adds optional organization/application/environment scoping. No complete first-class tenant, deployment, service, component or resource registry exists in the inspected core model.
@@ -79,9 +79,9 @@ The persistence package binds local state through key-value storage and debounce
 Direction: preserve local mode; add remote repository interfaces/adapters, optimistic concurrency/versioning, schema migrations, conflict behavior, secret references, backup/restore and audit.
 
 ### J. Authentication/authorization — partial, server adapter added
-Useful scoped permission concepts and client auth providers exist. The gateway now has an optional OAuth 2.0 introspection adapter. It delegates token cryptographic validation and revocation status to the authorization server, checks issuer/audience/time claims, and maps issuer + subject to a server-owned Tarsius principal. This is not local JWT/JWKS verification or a complete OIDC login integration. Client checks cannot prevent direct backend access.
+Useful scoped permission concepts and client auth providers exist. The gateway now has optional OAuth 2.0 introspection and OIDC/JWKS JWT adapters. Introspection delegates cryptographic validation and revocation status to the authorization server; the JWKS adapter verifies signed JWT access tokens locally, with bounded key caching and refresh on unknown key IDs. Both check issuer/audience/time claims and map issuer + subject to a server-owned Tarsius principal. Neither provides browser login, refresh-token lifecycle, or immediate revocation for locally verified JWTs. Client checks cannot prevent direct backend access.
 
-Direction: provider-specific OIDC discovery/JWKS adapter where required; trusted service identity; deny-by-default production embedding; durable audit; session revocation/token rotation; resource registry/grant validation; cross-tenant negative tests.
+Direction: trusted service identity; deny-by-default production embedding; JWT revocation strategy; durable audit; resource registry/grant validation; cross-tenant negative tests.
 
 ### K. Alerting/incident lifecycle — prototype, durability gaps
 The pure-Dart engine is separated from Flutter and has tests. The UI evaluates with a client-side timer and incident history is local. This is not a reliable distributed evaluator.
