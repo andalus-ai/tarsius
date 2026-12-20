@@ -1,0 +1,14 @@
+name: tarsius_gateway_shelf
+description: Optional Shelf HTTP binding for the Tarsius monitoring query gateway.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.5.0
+dependencies:
+  shelf: ^1.4.2
+  tarsius_core:
+    path: ../tarsius_core
+  tarsius_gateway:
+    path: ../tarsius_gateway
+dev_dependencies:
+  test: ^1.25.0
