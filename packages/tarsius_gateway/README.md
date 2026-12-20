@@ -24,6 +24,8 @@ and traces; validates scope shape, time ranges, query sizes, limits and metric
 step; applies per-principal in-process concurrency limits and upstream
 timeouts; and emits audit records on authorized query execution attempts.
 
+The optional `tarsius_gateway_shelf` package provides a Shelf HTTP binding for the versioned routes used by `tarsius_http_client`. It handles bounded JSON parsing, bearer-header extraction, normalized response serialization, and safe status mapping while keeping Shelf out of this package's dependencies. See `../tarsius_gateway_shelf/README.md` for mounting guidance.
+
 This is an application service, not a complete HTTP server. It intentionally
 does not implement OIDC/JWT verification, durable audit storage, distributed
 rate limiting, provider-secret storage, organization/resource existence

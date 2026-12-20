@@ -1,0 +1,45 @@
+name: Tarsius Gateway HTTP
+
+on:
+  pull_request:
+    paths:
+      - 'packages/tarsius_core/**'
+      - 'packages/tarsius_providers/**'
+      - 'packages/tarsius_gateway/**'
+      - 'packages/tarsius_gateway_shelf/**'
+      - 'packages/tarsius_http_client/**'
+      - '.github/workflows/tarsius-gateway-http.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/tarsius_core/**'
+      - 'packages/tarsius_providers/**'
+      - 'packages/tarsius_gateway/**'
+      - 'packages/tarsius_gateway_shelf/**'
+      - 'packages/tarsius_http_client/**'
+      - '.github/workflows/tarsius-gateway-http.yml'
+  workflow_dispatch:
+
+jobs:
+  package-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - name: Test gateway application service
+        working-directory: packages/tarsius_gateway
+        run: |
+          dart pub get
+          dart test
+      - name: Test Shelf HTTP binding
+        working-directory: packages/tarsius_gateway_shelf
+        run: |
+          dart pub get
+          dart test
+      - name: Test HTTP client contract
+        working-directory: packages/tarsius_http_client
+        run: |
+          dart pub get
+          dart test

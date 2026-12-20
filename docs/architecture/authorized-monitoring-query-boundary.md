@@ -1,6 +1,6 @@
 # Authorized Monitoring Query Boundary
 
-Status: core client SPI, dashboard/embed routing, Dart HTTP transport adapter, and framework-neutral gateway application service implemented; production HTTP binding and trusted deployment adapters remain unimplemented.
+Status: core client SPI, dashboard/embed routing, Dart HTTP client adapter, framework-neutral gateway application service, and optional Shelf HTTP binding implemented. Trusted deployment adapters and production hardening remain outstanding.
 
 This document defines the smallest Tarsius-owned boundary between Flutter
 presentation and telemetry backends. It is intentionally independent of
@@ -143,7 +143,7 @@ and credential-provider timeouts, and maps failures to redacted structured
 exceptions. The host owns token refresh/storage. The package's
 `package:http` transport does not expose portable in-flight cancellation.
 
-The client routes and envelopes are a proposed wire contract. The framework-neutral application service now enforces trusted-principal RBAC checks, scope shape and query bounds, scoped provider resolution, per-principal in-process concurrency limits, upstream timeouts, and redacted audit records. No HTTP framework binding currently maps the client's JSON envelope to this service; the service is not yet a deployable gateway.
+The client routes and envelopes are implemented by the optional `packages/tarsius_gateway_shelf` adapter. It maps the JSON envelope to the framework-neutral application service, bounds request bodies, validates field types and lengths, serializes normalized results, and maps failures to safe public error codes. The application service enforces trusted-principal RBAC checks, scope shape and query bounds, scoped provider resolution, per-principal in-process concurrency limits, upstream timeouts, and redacted audit records. This closes the HTTP binding gap but does not by itself make a production-secure deployable gateway.
 
 ## Explicit non-goals
 
@@ -160,7 +160,7 @@ Those require separate contracts and threat-model reviews.
 
 ## Remaining acceptance criteria
 
-1. Bind the gateway service to the HTTP routes and JSON envelope used by the HTTP client, with bounded request bodies and safe status mapping.
+1. Add integration tests against a real HTTP server and the existing HTTP client, including request/response compatibility and transport disconnect behavior.
 2. Implement a production authenticator (OIDC/JWT or trusted session validation), scoped provider resolver backed by server-side secret storage, resource-grant validation, and durable audit sink.
 3. Replace process-local concurrency limiting with distributed per-principal, per-scope rate and query-cost budgets.
 4. Add negative tests for cross-organization, cross-application, cross-environment, unauthorized provider IDs, expired/revoked sessions, malformed payloads, and distributed quota violations.
