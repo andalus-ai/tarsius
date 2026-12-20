@@ -15,6 +15,7 @@ class TarsiusGatewayHandler {
     this.gateway, {
     this.maxRequestBytes = 64 * 1024,
     this.maxProviderIdLength = 128,
+    this.maxResponseBytes = 8 * 1024 * 1024,
   }) {
     if (maxRequestBytes <= 0) {
       throw ArgumentError.value(maxRequestBytes, 'maxRequestBytes');
@@ -22,11 +23,15 @@ class TarsiusGatewayHandler {
     if (maxProviderIdLength <= 0) {
       throw ArgumentError.value(maxProviderIdLength, 'maxProviderIdLength');
     }
+    if (maxResponseBytes <= 0) {
+      throw ArgumentError.value(maxResponseBytes, 'maxResponseBytes');
+    }
   }
 
   final MonitoringQueryGateway gateway;
   final int maxRequestBytes;
   final int maxProviderIdLength;
+  final int maxResponseBytes;
 
   static const _metricsPath = '/api/v1/telemetry/metrics:query';
   static const _logsPath = '/api/v1/telemetry/logs:query';
@@ -43,7 +48,7 @@ class TarsiusGatewayHandler {
     }
 
     final contentType = request.headers['content-type'] ?? '';
-    if (!contentType.toLowerCase().startsWith('application/json')) {
+    if (contentType.split(';').first.trim().toLowerCase() != 'application/json') {
       return _error(415, 'unsupported_media_type');
     }
 
@@ -236,15 +241,21 @@ class TarsiusGatewayHandler {
 
   Response _error(int status, String code) => _json(status, {'error': {'code': code}});
 
-  Response _json(int status, Object body) => Response(
+  Response _json(int status, Object body) {
+    final encoded = jsonEncode(body);
+    if (status == 200 && utf8.encode(encoded).length > maxResponseBytes) {
+      return _json(502, {'error': {'code': 'response_too_large'}});
+    }
+    return Response(
     status,
-    body: jsonEncode(body),
+    body: encoded,
     headers: const {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
     },
   );
+  }
 }
 
 class _PayloadTooLarge implements Exception {
