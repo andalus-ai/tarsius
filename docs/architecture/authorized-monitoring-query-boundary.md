@@ -1,6 +1,6 @@
 # Authorized Monitoring Query Boundary
 
-Status: proposed contract; implementation not yet present.
+Status: core client SPI implemented; embed routing, transport adapter, and server gateway remain unimplemented.
 
 This document defines the smallest Tarsius-owned boundary between Flutter
 presentation and telemetry backends. It is intentionally independent of
@@ -22,9 +22,9 @@ returns normalized Tarsius signal models.
 
 ## Core contract
 
-The client-facing abstraction belongs in `tarsius_core`, alongside
-`MetricsQuery`, `LogsQuery`, `TracesQuery`, `AopScope`, and the normalized
-result types:
+The client-facing abstraction is implemented in
+`packages/tarsius_core/lib/src/monitoring_query_client.dart` and exported
+from `tarsius_core.dart`:
 
 ```dart
 abstract interface class MonitoringQueryClient {
@@ -47,6 +47,12 @@ abstract interface class MonitoringQueryClient {
   });
 }
 ```
+
+The core package also has focused contract tests in
+`packages/tarsius_core/test/monitoring_query_client_test.dart`. These verify
+that typed query arguments, scope, and optional provider selection can be
+passed through the interface. They do not test a network transport or enforce
+authorization.
 
 This is a transport-neutral client SPI, not a server authorization API.
 Concrete HTTP clients own session attachment, refresh, serialization,
@@ -139,20 +145,19 @@ This boundary does not define:
 
 Those require separate contracts and threat-model reviews.
 
-## Acceptance criteria for implementation
+## Remaining acceptance criteria
 
-1. Add the transport-neutral query-client SPI and focused core tests.
-2. Implement an authenticated HTTP client in a separate package, with
+1. Implement an authenticated HTTP client in a separate package, with
    serialization tests and redacted errors.
-3. Add a server-side gateway that derives identity from verified credentials
+2. Add a server-side gateway that derives identity from verified credentials
    and authorizes every scope/provider selection.
-4. Add negative tests for cross-organization, cross-application,
+3. Add negative tests for cross-organization, cross-application,
    cross-environment, unauthorized provider IDs, expired sessions, and
    query-budget violations.
-5. Adapt the embed data-loading layer to use either the remote client or the
+4. Adapt the embed data-loading layer to use either the remote client or the
    existing local providers, with explicit mutually exclusive configuration.
-6. Verify no production Flutter build contains backend credentials.
-7. Keep local/demo mode operational and run the complete package CI matrix.
+5. Verify no production Flutter build contains backend credentials.
+6. Keep local/demo mode operational and run the complete package CI matrix.
 
 Until those steps are implemented and tested, Tarsius must not claim to have a
 production-secure BFF or multi-tenant query authorization boundary.
