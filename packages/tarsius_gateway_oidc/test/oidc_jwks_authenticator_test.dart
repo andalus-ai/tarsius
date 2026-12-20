@@ -100,7 +100,7 @@ void main() {
       now,
     );
     await expectLater(
-      mismatch.authenticate('header.payload.signature'),
+      mismatch.authenticate(_unsignedToken({'alg': 'RS256', 'kid': 'key-1'})),
       throwsA(isA<GatewayException>().having((e) => e.code, 'code', 'identity_metadata_invalid')),
     );
     mismatch.close();
@@ -114,7 +114,7 @@ void main() {
       now,
     );
     await expectLater(
-      insecure.authenticate('header.payload.signature'),
+      insecure.authenticate(_unsignedToken({'alg': 'RS256', 'kid': 'key-1'})),
       throwsA(isA<GatewayException>().having((e) => e.code, 'code', 'identity_metadata_invalid')),
     );
     insecure.close();
@@ -132,6 +132,19 @@ void main() {
     );
     final result = await auth.authenticate(token);
     expect(result!.assignments.single.roleId, 'viewer');
+    auth.close();
+  });
+
+  test('fails closed when discovery or JWKS service is unavailable', () async {
+    final auth = _auth(
+      MockClient((_) async => http.Response('unavailable', 503)),
+      _Directory(null),
+      now,
+    );
+    await expectLater(
+      auth.authenticate(_unsignedToken({'alg': 'RS256', 'kid': 'key-1'})),
+      throwsA(isA<GatewayException>().having((e) => e.code, 'code', 'identity_provider_unavailable')),
+    );
     auth.close();
   });
 
