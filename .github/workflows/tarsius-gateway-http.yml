@@ -17,6 +17,7 @@ on:
       - 'packages/tarsius_core/**'
       - 'packages/tarsius_providers/**'
       - 'packages/tarsius_gateway/**'
+      - 'packages/tarsius_gateway_oidc/**'
       - 'packages/tarsius_gateway_oauth/**'
       - 'packages/tarsius_gateway_shelf/**'
       - 'packages/tarsius_http_client/**'
