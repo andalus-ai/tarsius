@@ -1,0 +1,12 @@
+name: tarsius_providers
+description: Telemetry provider adapters (Prometheus, Loki, Tempo, simulated) for AOP.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.5.0
+dependencies:
+  http: ^1.2.2
+  tarsius_core:
+    path: ../tarsius_core
+dev_dependencies:
+  test: ^1.25.0

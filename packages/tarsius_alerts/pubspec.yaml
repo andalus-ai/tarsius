@@ -1,0 +1,21 @@
+name: tarsius_alerts
+description: Riverpod state and UI for AOP alert rules, incidents and notifications.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.12.2
+  flutter: ">=3.27.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.6.1
+  tarsius_core:
+    path: ../tarsius_core
+  tarsius_providers:
+    path: ../tarsius_providers
+  tarsius_alerting:
+    path: ../tarsius_alerting
+  tarsius_dashboard:
+    path: ../tarsius_dashboard
+  tarsius_ui:
+    path: ../tarsius_ui

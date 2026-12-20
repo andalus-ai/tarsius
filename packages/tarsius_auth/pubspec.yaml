@@ -1,0 +1,23 @@
+name: tarsius_auth
+description: Authentication, role-based access control wiring, audit trail and admin UI for AOP.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.12.2
+  flutter: ">=3.27.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.6.1
+  crypto: ^3.0.5
+  http: ^1.2.2
+  tarsius_core:
+    path: ../tarsius_core
+  tarsius_alerting:
+    path: ../tarsius_alerting
+  tarsius_alerts:
+    path: ../tarsius_alerts
+  tarsius_dashboard:
+    path: ../tarsius_dashboard
+  tarsius_ui:
+    path: ../tarsius_ui

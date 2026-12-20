@@ -1,0 +1,46 @@
+name: tarsius_console
+description: Andalus Observability Platform - monitoring and administration console.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.12.2
+  flutter: ">=3.27.0"
+dependencies:
+  flutter:
+    sdk: flutter
+
+  tarsius_core:
+    path: ../../packages/tarsius_core
+  tarsius_providers:
+    path: ../../packages/tarsius_providers
+  tarsius_ui:
+    path: ../../packages/tarsius_ui
+  tarsius_dashboard:
+    path: ../../packages/tarsius_dashboard
+  tarsius_editor:
+    path: ../../packages/tarsius_editor
+  tarsius_auth:
+    path: ../../packages/tarsius_auth
+  tarsius_alerts:
+    path: ../../packages/tarsius_alerts
+  tarsius_persistence:
+    path: ../../packages/tarsius_persistence
+  tarsius_embed:
+    path: ../../packages/tarsius_embed
+# Tenun is git-hosted and itself requires a hosted tenun_core: override both
+# at the root so the resolver uses the git versions everywhere.
+dependency_overrides:
+  tenun:
+    git:
+      url: https://github.com/andalus-ai/tenun.git
+      ref: main
+  tenun_core:
+    git:
+      url: https://github.com/andalus-ai/tenun_core.git
+      ref: main
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  http: ^1.2.2
+flutter:
+  uses-material-design: true

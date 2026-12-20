@@ -1,0 +1,8 @@
+name: tarsius_core
+description: Pure-Dart domain model and SPI contracts for the Andalus Observability Platform.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.5.0
+dev_dependencies:
+  test: ^1.25.0

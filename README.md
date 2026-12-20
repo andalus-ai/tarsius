@@ -1,0 +1,136 @@
+# Andalus Observability Platform (AOP) — Flutter
+
+Provider-agnostic observability and operational monitoring, built as small
+packages so it can run standalone **or be embedded** in Gamelan, Syirkah or any
+Flutter app.
+
+## Packages (dependency direction: top → bottom)
+
+| Package | Depends on Flutter? | Responsibility |
+|---|---|---|
+| `apps/console` | yes | Standalone console: dashboards, explorers, provider admin |
+| `packages/tarsius_embed` | yes | Embedding SDK: `AopEmbeddedDashboard`, `AopEmbeddedPanel` (isolated state) |
+| `packages/tarsius_auth` | yes | Sign-in, session, RBAC wiring, audit trail, user admin UI |
+| `packages/tarsius_editor` | yes | Visual dashboard editor with live preview and undo/redo |
+| `packages/tarsius_persistence` | yes | Restore/save dashboards, rules, providers, scope, incidents |
+| `packages/tarsius_alerts` | yes | Alert state, Alerts page, rule editor, summary badge |
+| `packages/tarsius_alerting` | no | Alert rules, incident engine, notification channels |
+| `packages/tarsius_dashboard` | yes | Riverpod state, panel registry, dashboard grid, scope/refresh controls |
+| `packages/tarsius_ui` | yes | Visuals: Tenun-backed time-series chart and gauge, stat, badge, cards (no Riverpod) |
+| `packages/tarsius_providers` | no | Prometheus / Loki / Tempo adapters, simulated provider, registry |
+| `packages/tarsius_core` | no | Domain model, query contracts, provider & extension SPIs |
+
+## Key design points
+- **Provider SPI split by signal**: `MetricsProvider`, `LogsProvider`, `TracesProvider`
+  are separate interfaces; a backend implements only what it supports.
+- **Provider-agnostic dashboards**: panels target `@metrics`/`@logs`/`@traces`
+  (primary provider with that capability) or an explicit provider id.
+- **Scope templating**: `{{application}}`, `{{environment}}`, `{{organization}}` in any query.
+- **Panel registry**: override `panelBuildersProvider` to add/replace panel types.
+- **Extensions** (`MonitoringExtension`) contribute read-only dashboards per application
+  (see `apps/console/lib/extensions/`).
+- **Embedding**: each embed owns an isolated `ProviderContainer` — no shared state or
+  timers with the host app.
+- **File discipline**: one concern per file; no file above ~250 lines.
+
+## Run
+```bash
+./tools/bootstrap.sh              # generates platforms, pub get
+cd apps/console && flutter run -d chrome
+./tools/test_all.sh
+```
+The app starts on a **Simulated** provider (no infrastructure). Open *Providers* →
+*Add provider* to connect real Prometheus / Loki / Tempo, then *Make primary*.
+Browser clients need CORS enabled on those backends (or route through a gateway).
+In production, point providers at your Observability API/BFF rather than the
+telemetry backends directly, so credentials never reach the client.
+
+## Embedding in Gamelan
+```dart
+static const _config = AopEmbedConfig(
+  scope: AopScope(organizationId: 'acme', applicationId: 'gamelan', environmentId: 'production'),
+  providers: [ProviderConfig(id: 'prom', name: 'Prometheus', type: ProviderType.prometheus, baseUrl: 'https://obs.example.com/prom')],
+);
+
+AopEmbeddedDashboard(config: _config, dashboardId: 'service-overview', showToolbar: true)
+```
+
+## Authentication and access control
+`tarsius_core` defines 15 permissions (`dashboard:write`, `explore:use`, `alerts:manage`, `incidents:manage`,
+`providers:manage`, `users:manage`, `audit:read`, …), five built-in roles (viewer, auditor, developer, operations
+engineer, platform admin) and **scoped role assignments** (application × environment, null = all). Providers,
+users, audit and data reset are *global* permissions: only an unscoped assignment grants them.
+- **Backends** (`AuthProvider` SPI): `LocalAuthProvider` (PBKDF2-SHA256 salted hashes, first-run admin
+  setup with no default password, lock-out with back-off, session token in secure storage, last-admin
+  protection, user admin UI), `RemoteAuthProvider` (your server/BFF: `POST /auth/login`,
+  `GET /auth/session`, `POST /auth/logout` — see its doc comment), `StaticAuthProvider` (dev:
+  `--dart-define=AOP_AUTH_OFF=true`, runs as admin, never ship). OIDC would implement the same SPI.
+- **Enforcement points:** navigation, edit/manage controls, scope selector (only permitted apps/environments),
+  query providers (`AccessDeniedException` in panels), alert evaluation (rules outside your access are skipped)
+  and incident lists. Feature packages only know `AccessChecker`; embeds default to allow-all.
+- **Audit trail** (`audit:read`): sign-ins/outs/failures, user changes, and dashboard / alert-rule /
+  provider / incident-acknowledge changes (recorded by watching state), 500 events kept.
+- **Honest limits:** client-side checks guard the UI and queries issued by this app; they cannot stop someone
+  who calls Prometheus/Loki directly. Real enforcement needs the server/BFF to validate the session token and
+  apply the same roles. Local persistence (dashboards, rules) is per device, not per user.
+
+## Dashboard editor
+`tarsius_editor` edits user dashboards in place (edit/toggle in the Dashboards toolbar): add a panel (type picker →
+editor dialog with **live preview** running the real query), edit, move earlier/later, duplicate, delete,
+rename, create/duplicate/delete dashboards, **undo/redo** (30 steps). Extension dashboards are read-only;
+*Duplicate to edit* makes an editable copy. Panel changes are saved by `tarsius_persistence` automatically.
+- Pure operations and validation live in `tarsius_core/dashboard_ops.dart` (tested with `dart test`).
+- `DashboardView` stays editor-agnostic via `panelDecoratorProvider`; the console adds `editorOverrides`
+  to draw the edit controls. Embeds don't include them, so embedded dashboards are never editable.
+- Layout is a 12-column flow grid: width is 1–12 columns, order is list order (no free-form dragging).
+
+## Persistence
+`tarsius_persistence` restores saved state at startup as provider overrides and saves changes (300 ms
+debounce) through `persistenceBinderProvider`. Saved: user dashboards, alert rules, provider configs,
+selected scope, refresh interval and incident history (active incidents resume without duplicates).
+Not saved: operational events (they belong to your backend) and extension dashboards (code).
+- Storage is the `KeyValueStore` SPI (`tarsius_core`): `SharedPreferencesStore` for data, and a separate
+  store for **secrets**. Provider bearer tokens are written only to the secret store (the console uses
+  `flutter_secure_storage`); the data store never contains them.
+- Each document is versioned; unreadable data is copied to `<key>.corrupt`, reported in a banner, and
+  the defaults apply, so a bad save can't prevent startup.
+- *Reset saved data* (⋮ menu) clears everything. Swap in a server-backed `KeyValueStore` for shared state.
+
+## Alerting and incidents
+`tarsius_alerting` (pure Dart) evaluates `AlertRule`s: per series, `value <cmp> threshold` for N consecutive
+evaluations opens an **incident** (open → acknowledged → resolved). Recovery, a disabled/removed rule or a
+vanished series auto-resolves. Provider errors are shown on the rule and never open or close incidents.
+Rules query any metrics provider (including `ops-events`) in their own scope. `NotificationChannel`s
+deliver `opened`/`acknowledged`/`resolved` events: `CallbackChannel` (in-process) and `WebhookChannel`
+(JSON POST). `tarsius_alerts` adds Riverpod state (30 s timer + on rule change), the Alerts page, rule editor and
+the `AlertSummaryBadge`. Configure channels by overriding `notificationChannelsProvider`:
+```dart
+notificationChannelsProvider.overrideWithValue([
+  WebhookChannel(name: 'ops', url: Uri.parse('https://hooks.example.com/tarsius')),
+])
+```
+
+## Operational events and KPIs
+Business facts (workflow completed, approval finished) flow through the `EventStore` SPI
+(`tarsius_core`), in-memory implementation in `tarsius_providers`. `OperationalEventsProvider`
+exposes the store as a metrics source (`ops-events`), so KPI panels reuse the stat / gauge /
+time-series widgets. Query language (values use a trailing 5-step window):
+```
+count(workflow.execution.completed{application=gamelan,status=failed}) by workflow
+rate(type{...})   sum(type{...} @attr)   avg(type{...} @durationMs)   ratio(type{status=failed})
+```
+`application` / `environment` matchers are scope; other matchers filter attributes (and are the
+numerator of `ratio`). A host app reports events with `store.append(OperationalEvent(...))` and
+passes the same store to `AopEmbedConfig(eventStore: store)`. The `eventStream` panel lists recent
+events. The console seeds and streams demo events (`features/demo/demo_feed.dart`).
+
+## Charts: Tenun
+`TimeSeriesChart` and `ArcGauge` are rendered by [tenun](https://github.com/andalus-ai/tenun)
+behind AOP's own widget API; only `tenun_line_config.dart` and `arc_gauge.dart` import Tenun.
+- Tenun is a git dependency; the **root app must override `tenun` and `tenun_core`**
+  (see `apps/console/pubspec.yaml`). Host apps embedding `tarsius_embed` need the same overrides.
+- Tenun's line chart is category-based with a 0-based Y axis and integer labels, so
+  `chart_scale.dart` rescales values (s→ms, 0..1→%, k/M/B, milli/micro) and shows the
+  unit as a caption; `series_alignment.dart` resamples all series onto one shared time grid.
+- `tenun_pro` is not used: nothing in this slice needs it. Financial/Gantt/heatmap
+  panels could use it later (license required).

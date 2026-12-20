@@ -1,0 +1,65 @@
+import 'package:tarsius_core/tarsius_core.dart';
+
+import 'errors.dart';
+import 'http_provider.dart';
+import 'time_util.dart';
+
+class PrometheusProvider extends HttpTelemetryProvider
+    implements MetricsProvider {
+  PrometheusProvider(super.config, {super.client});
+
+  @override
+  Set<ProviderCapability> get capabilities => {ProviderCapability.metrics};
+
+  @override
+  Future<void> probe() => getText('/-/healthy');
+
+  @override
+  Future<MetricsResult> queryMetrics(MetricsQuery query) async {
+    final sw = Stopwatch()..start();
+    final json = await getJson('/api/v1/query_range', {
+      'query': query.expression,
+      'start': toEpochSeconds(query.range.from),
+      'end': toEpochSeconds(query.range.to),
+      'step': '${query.step.inSeconds < 1 ? 1 : query.step.inSeconds}s',
+    });
+    if (json['status'] != 'success') {
+      throw ProviderException(
+        '${config.name}: ${json['errorType'] ?? 'error'} ${json['error'] ?? ''}',
+      );
+    }
+    final result = ((json['data'] as Map?)?['result'] as List?) ?? const [];
+    final series = <Series>[];
+    for (final raw in result) {
+      final labels = <String, String>{
+        for (final e in ((raw as Map)['metric'] as Map? ?? const {}).entries)
+          '${e.key}': '${e.value}',
+      };
+      final points = <DataPoint>[];
+      for (final v in (raw['values'] as List? ?? const [])) {
+        final pair = v as List;
+        final value = double.tryParse('${pair[1]}');
+        if (value == null || value.isNaN || value.isInfinite) continue;
+        points.add(
+          DataPoint(
+            DateTime.fromMillisecondsSinceEpoch(
+              ((pair[0] as num) * 1000).round(),
+            ),
+            value,
+          ),
+        );
+      }
+      series.add(Series(name: _name(labels), labels: labels, points: points));
+    }
+    return MetricsResult(series: series, elapsed: sw.elapsed);
+  }
+
+  static String _name(Map<String, String> labels) {
+    final parts = labels.entries
+        .where((e) => e.key != '__name__')
+        .map((e) => '${e.key}=${e.value}')
+        .toList();
+    if (parts.isNotEmpty) return parts.join(', ');
+    return labels['__name__'] ?? 'value';
+  }
+}

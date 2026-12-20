@@ -1,0 +1,60 @@
+import 'package:tarsius_core/tarsius_core.dart';
+
+import 'errors.dart';
+import 'http_provider.dart';
+import 'time_util.dart';
+
+class LokiProvider extends HttpTelemetryProvider implements LogsProvider {
+  LokiProvider(super.config, {super.client});
+
+  @override
+  Set<ProviderCapability> get capabilities => {ProviderCapability.logs};
+
+  @override
+  Future<void> probe() => getText('/ready');
+
+  @override
+  Future<LogsResult> queryLogs(LogsQuery query) async {
+    final sw = Stopwatch()..start();
+    final json = await getJson('/loki/api/v1/query_range', {
+      'query': query.expression,
+      'start': toNanos(query.range.from),
+      'end': toNanos(query.range.to),
+      'limit': '${query.limit}',
+      'direction': 'backward',
+    });
+    if (json['status'] != 'success') {
+      throw ProviderException(
+        '${config.name}: ${json['error'] ?? 'query failed'}',
+      );
+    }
+    final streams = ((json['data'] as Map?)?['result'] as List?) ?? const [];
+    final entries = <LogEntry>[];
+    for (final s in streams) {
+      final labels = <String, String>{
+        for (final e in ((s as Map)['stream'] as Map? ?? const {}).entries)
+          '${e.key}': '${e.value}',
+      };
+      for (final v in (s['values'] as List? ?? const [])) {
+        final pair = v as List;
+        final line = '${pair[1]}';
+        entries.add(
+          LogEntry(
+            time: nanosToDateTime('${pair[0]}'),
+            line: line,
+            level: LogLevel.resolve(
+              labels['level'] ?? labels['detected_level'],
+              line,
+            ),
+            labels: labels,
+          ),
+        );
+      }
+    }
+    entries.sort((a, b) => b.time.compareTo(a.time));
+    return LogsResult(
+      entries: entries.take(query.limit).toList(),
+      elapsed: sw.elapsed,
+    );
+  }
+}

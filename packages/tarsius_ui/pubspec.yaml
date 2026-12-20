@@ -1,0 +1,22 @@
+name: tarsius_ui
+description: Provider-agnostic visual components for AOP, with charts rendered by Tenun.
+version: 0.2.0
+publish_to: none
+environment:
+  sdk: ^3.12.2
+  flutter: ">=3.27.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  tarsius_core:
+    path: ../tarsius_core
+  # Tenun is consumed from git. Because tenun itself depends on a hosted
+  # tenun_core, the ROOT app must override both (see apps/console/pubspec.yaml).
+  tenun:
+    git:
+      url: https://github.com/andalus-ai/tenun.git
+      ref: main
+  tenun_core:
+    git:
+      url: https://github.com/andalus-ai/tenun_core.git
+      ref: main
