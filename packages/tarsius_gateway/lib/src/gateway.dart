@@ -55,7 +55,7 @@ class GatewayPolicy {
   });
 
   final Duration maxRange;
-  final Duration maxMetricsStep;
+  final Duration minMetricsStep;
   final int maxLogsLimit;
   final int maxTracesLimit;
   final Duration requestTimeout;
@@ -217,7 +217,7 @@ class MonitoringQueryGateway {
     final principal = await _principal(bearerToken);
     _validateScope(scope);
     _validateRange(query.range);
-    if (query.step < _policy.maxMetricsStep ||
+    if (query.step < _policy.minMetricsStep ||
         query.step <= Duration.zero) {
       // A smaller step means more samples and is intentionally rejected.
       throw const GatewayException('query_step_rejected', 400);
