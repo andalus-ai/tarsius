@@ -1,3 +1,4 @@
+import 'package:alhambra_plugin_api/alhambra_plugin_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tarsius_alhambra/tarsius_alhambra.dart';
 import 'package:tarsius_core/tarsius_core.dart';
