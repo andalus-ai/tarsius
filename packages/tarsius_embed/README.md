@@ -1,39 +1,76 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# tarsius_embed
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+Embed a complete Tarsius monitoring dashboard inside an existing Flutter
+application. The package owns an isolated Riverpod container so its scope,
+providers and refresh lifecycle do not leak into the host application.
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
+## Query modes
 
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
+### Local mode (backwards compatible)
 
-## Features
-
-TODO: List what your package can do. Maybe include images, gifs, or videos.
-
-## Getting started
-
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
-
-## Usage
-
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
+Omit `queryClient` and provide local provider configurations as before:
 
 ```dart
-const like = 'sample';
+AopEmbedConfig(
+  scope: const AopScope(
+    organizationId: 'org-1',
+    applicationId: 'checkout',
+    environmentId: 'production',
+  ),
+  providers: myLocalProviderConfigs,
+)
 ```
 
-## Additional information
+### Remote mode
 
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+Pass a host-authorized implementation of `MonitoringQueryClient`:
+
+```dart
+AopEmbedConfig(
+  scope: const AopScope(
+    organizationId: 'org-1',
+    applicationId: 'checkout',
+    environmentId: 'production',
+  ),
+  queryClient: authenticatedTarsiusQueryClient,
+)
+```
+
+When supplied, the query client handles metrics, logs and traces. It receives
+the requested scope, typed query and optional explicit provider ID. A null
+provider ID means the server should select its configured primary provider.
+
+Remote failures are surfaced; Tarsius does not silently retry through local
+provider URLs. This prevents a denied or unavailable remote request from
+bypassing the host's intended security boundary.
+
+Operational event queries remain local through the configured `EventStore`.
+The current remote client SPI does not yet proxy event queries.
+
+The host owns the query client's authentication/session lifecycle. Never put
+Prometheus, Loki or Tempo credentials in a Flutter client. The remote server
+must independently authenticate and authorize every scope and provider
+selection; client-side permission checks are not a security boundary.
+
+## Render the dashboard
+
+```dart
+SizedBox(
+  height: 640,
+  child: AopEmbeddedDashboard(
+    config: embedConfig,
+    showToolbar: true,
+  ),
+)
+```
+
+Keep the `AopEmbedConfig` instance stable. Replacing it recreates the isolated
+dashboard state container.
+
+## Hybrid deployments
+
+Use the remote query client when a trusted central Tarsius gateway is
+available. For disconnected or fully self-hosted deployments, configure local
+providers explicitly. A deliberate hybrid routing/failover policy is not
+implemented yet; do not emulate one by silently falling back from remote to
+direct provider access.
