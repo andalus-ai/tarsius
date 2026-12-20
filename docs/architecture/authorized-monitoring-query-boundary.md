@@ -1,6 +1,6 @@
 # Authorized Monitoring Query Boundary
 
-Status: core client SPI, dashboard/embed routing, and Dart HTTP transport adapter implemented; server gateway remains unimplemented.
+Status: core client SPI, dashboard/embed routing, Dart HTTP transport adapter, and framework-neutral gateway application service implemented; production HTTP binding and trusted deployment adapters remain unimplemented.
 
 This document defines the smallest Tarsius-owned boundary between Flutter
 presentation and telemetry backends. It is intentionally independent of
@@ -57,9 +57,7 @@ authorization.
 This is a transport-neutral client SPI, not a server authorization API.
 Concrete HTTP clients own session attachment, serialization, timeouts,
 response-size limits, and safe error decoding. The host-owned token provider
-owns refresh and secure session lifecycle. The server derives
-the actor from verified credentials; it must never trust a client-supplied
-principal, role, organization membership, or permission list.
+owns refresh and secure session lifecycle. The gateway service consumes a deployment-supplied authenticator that must derive the actor from verified credentials; it must never trust a client-supplied principal, role, organization membership, or permission list.
 
 The existing `MetricsResult`, `LogsResult`, and `TracesResult` remain the
 normalized response types. The existing provider interfaces remain the
@@ -145,9 +143,7 @@ and credential-provider timeouts, and maps failures to redacted structured
 exceptions. The host owns token refresh/storage. The package's
 `package:http` transport does not expose portable in-flight cancellation.
 
-These routes and envelopes are proposed client/server contract, not evidence
-that a compatible gateway is deployed. The server-side authorization rules
-above remain mandatory.
+The client routes and envelopes are a proposed wire contract. The framework-neutral application service now enforces trusted-principal RBAC checks, scope shape and query bounds, scoped provider resolution, per-principal in-process concurrency limits, upstream timeouts, and redacted audit records. No HTTP framework binding currently maps the client's JSON envelope to this service; the service is not yet a deployable gateway.
 
 ## Explicit non-goals
 
@@ -164,15 +160,13 @@ Those require separate contracts and threat-model reviews.
 
 ## Remaining acceptance criteria
 
-1. Implement a server-side gateway that derives identity from verified
-   credentials and authorizes every scope/provider selection.
-2. Add negative tests for cross-organization, cross-application,
-   cross-environment, unauthorized provider IDs, expired sessions, and
-   query-budget violations.
-3. Extend remote query support to operational events and define durable event
-   ingestion separately.
-4. Verify no production Flutter build contains backend credentials.
-5. Keep local/demo mode operational and run the complete package CI matrix.
+1. Bind the gateway service to the HTTP routes and JSON envelope used by the HTTP client, with bounded request bodies and safe status mapping.
+2. Implement a production authenticator (OIDC/JWT or trusted session validation), scoped provider resolver backed by server-side secret storage, resource-grant validation, and durable audit sink.
+3. Replace process-local concurrency limiting with distributed per-principal, per-scope rate and query-cost budgets.
+4. Add negative tests for cross-organization, cross-application, cross-environment, unauthorized provider IDs, expired/revoked sessions, malformed payloads, and distributed quota violations.
+5. Extend remote query support to operational events and define durable event ingestion separately.
+6. Verify no production Flutter build contains backend credentials.
+7. Keep local/demo mode operational and run the complete package CI matrix.
 
 Until those steps are implemented and tested, Tarsius must not claim to have a
 production-secure BFF or multi-tenant query authorization boundary.
