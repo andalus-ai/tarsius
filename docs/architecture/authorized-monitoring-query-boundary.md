@@ -1,6 +1,6 @@
 # Authorized Monitoring Query Boundary
 
-Status: core client SPI, dashboard/embed routing, Dart HTTP client adapter, framework-neutral gateway application service, optional Shelf HTTP binding, and optional OAuth 2.0 introspection authenticator implemented. Resource registry, provider-secret resolver, durable audit, distributed quotas, and production deployment hardening remain outstanding.
+Status: core client SPI, dashboard/embed routing, Dart HTTP client adapter, framework-neutral gateway application service, optional Shelf HTTP binding, optional OAuth 2.0 introspection authenticator, and optional OIDC discovery/JWKS JWT authenticator implemented. Resource registry, provider-secret resolver, durable audit, distributed quotas, and production deployment hardening remain outstanding.
 
 This document defines the smallest Tarsius-owned boundary between Flutter
 presentation and telemetry backends. It is intentionally independent of
@@ -143,7 +143,7 @@ and credential-provider timeouts, and maps failures to redacted structured
 exceptions. The host owns token refresh/storage. The package's
 `package:http` transport does not expose portable in-flight cancellation.
 
-The client routes and envelopes are implemented by the optional `packages/tarsius_gateway_shelf` adapter. It maps the JSON envelope to the framework-neutral application service, bounds request bodies, validates field types and lengths, serializes normalized results, and maps failures to safe public error codes. The application service enforces trusted-principal RBAC checks, scope shape and query bounds, scoped provider resolution, per-principal in-process concurrency limits, upstream timeouts, and redacted audit records. The optional `packages/tarsius_gateway_oauth` adapter implements `GatewayAuthenticator` using OAuth 2.0 RFC 7662 token introspection. It validates active status, exact issuer, API audience, expiry and not-before claims, then resolves the issuer + subject pair through a trusted Tarsius principal directory. Role grants remain Tarsius-owned and are never copied from arbitrary token claims. These adapters close the basic HTTP and token-introspection integration gaps but do not by themselves make a production-secure deployable gateway.
+The client routes and envelopes are implemented by the optional `packages/tarsius_gateway_shelf` adapter. It maps the JSON envelope to the framework-neutral application service, bounds request bodies, validates field types and lengths, serializes normalized results, and maps failures to safe public error codes. The application service enforces trusted-principal RBAC checks, scope shape and query bounds, scoped provider resolution, per-principal in-process concurrency limits, upstream timeouts, and redacted audit records. The optional `packages/tarsius_gateway_oauth` adapter implements `GatewayAuthenticator` using OAuth 2.0 RFC 7662 token introspection. The optional `packages/tarsius_gateway_oidc` adapter performs OIDC discovery, local JWT signature verification against a bounded/cached JWKS, and unknown-`kid` refresh for key rotation. Both resolve issuer + subject through the shared `GatewayPrincipalDirectory` SPI and leave role grants Tarsius-owned; token role claims are never copied into a principal. These adapters close the basic HTTP and common token-verification integration gaps but do not by themselves make a production-secure deployable gateway.
 
 ## Explicit non-goals
 
@@ -152,7 +152,7 @@ This boundary does not define:
 - a complete tenant/resource registry or replace `AopScope`;
 - dashboard, alert, event-ingestion, or persistence APIs;
 - provider configuration CRUD or secret-management endpoints;
-- OIDC discovery, authorization-code/PKCE browser login, local JWT/JWKS signature verification, or token storage mechanism;
+- authorization-code/PKCE browser login, refresh-token storage, user provisioning, or token storage mechanism;
 - an HTTP framework, route naming scheme, or wire serialization format;
 - cross-tenant federation or hybrid-agent synchronization.
 
@@ -161,7 +161,7 @@ Those require separate contracts and threat-model reviews.
 ## Remaining acceptance criteria
 
 1. Add integration tests against a real HTTP server and the existing HTTP client, including request/response compatibility and transport disconnect behavior.
-2. Complete identity integration with provider-specific OIDC discovery/JWKS verification where introspection is unavailable, and implement a scoped provider resolver backed by server-side secret storage, resource-grant validation, and durable audit sink.
+2. Implement a scoped provider resolver backed by server-side secret storage, resource-grant validation, and durable audit sink; define a revocation strategy for locally verified JWT access tokens.
 3. Replace process-local concurrency limiting with distributed per-principal, per-scope rate and query-cost budgets.
 4. Add negative tests for cross-organization, cross-application, cross-environment, unauthorized provider IDs, expired/revoked sessions, malformed payloads, and distributed quota violations.
 5. Extend remote query support to operational events and define durable event ingestion separately.
