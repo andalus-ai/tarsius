@@ -45,7 +45,8 @@ class OAuth2IntrospectionAuthenticator implements GatewayAuthenticator {
         clientSecret.isEmpty ||
         expectedIssuer.isEmpty ||
         expectedAudience.isEmpty) {
-      throw ArgumentError('OAuth client and expected issuer/audience are required.');
+      throw ArgumentError(
+          'OAuth client and expected issuer/audience are required.');
     }
     if (timeout <= Duration.zero || maxResponseBytes < 256) {
       throw ArgumentError('Invalid introspection timeout or response limit.');
@@ -150,14 +151,14 @@ class OAuth2IntrospectionAuthenticator implements GatewayAuthenticator {
     final audience = claims['aud'];
     final audienceMatches = audience is String
         ? audience == expectedAudience
-        : audience is List && audience.whereType<String>().contains(expectedAudience);
+        : audience is List &&
+            audience.whereType<String>().contains(expectedAudience);
     if (!audienceMatches) return null;
 
     final subject = claims['sub'];
     final expiry = _numericDate(claims['exp']);
-    final notBefore = claims.containsKey('nbf')
-        ? _numericDate(claims['nbf'])
-        : null;
+    final notBefore =
+        claims.containsKey('nbf') ? _numericDate(claims['nbf']) : null;
     final now = _clock().toUtc();
     if (subject is! String ||
         subject.isEmpty ||

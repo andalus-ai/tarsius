@@ -5,10 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'metric_panels.dart';
 import 'signal_panels.dart';
 
-typedef PanelBuilder = Widget Function(
-  BuildContext context,
-  PanelDefinition panel,
-);
+typedef PanelBuilder =
+    Widget Function(BuildContext context, PanelDefinition panel);
 
 final Map<PanelType, PanelBuilder> defaultPanelBuilders = {
   PanelType.timeSeries: (c, p) => TimeSeriesPanel(panel: p),

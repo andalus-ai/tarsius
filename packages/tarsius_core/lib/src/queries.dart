@@ -84,7 +84,8 @@ class QuerySpec {
         kind: SignalKind.values.byName(json['kind'] as String),
         expression: (json['expression'] as String?) ?? '',
         providerId: json['provider'] as String?,
-        window: Duration(seconds: (json['windowSeconds'] as num?)?.toInt() ?? 3600),
+        window:
+            Duration(seconds: (json['windowSeconds'] as num?)?.toInt() ?? 3600),
         step: Duration(seconds: (json['stepSeconds'] as num?)?.toInt() ?? 30),
         limit: (json['limit'] as num?)?.toInt() ?? 100,
       );
