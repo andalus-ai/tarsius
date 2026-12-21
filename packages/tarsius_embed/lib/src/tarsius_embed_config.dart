@@ -1,11 +1,11 @@
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_dashboard/tarsius_dashboard.dart';
 
-/// Everything a host application supplies to embed AOP. Keep one instance
+/// Everything a host application supplies to embed TARSIUS. Keep one instance
 /// alive (a `static final` or a field) - changing the instance rebuilds the
 /// embedded state.
-class AopEmbedConfig {
-  const AopEmbedConfig({
+class TarsiusEmbedConfig {
+  const TarsiusEmbedConfig({
     required this.scope,
     this.providers = defaultProviderConfigs,
     this.queryClient,
@@ -15,7 +15,7 @@ class AopEmbedConfig {
     this.refreshInterval = const Duration(seconds: 30),
   });
 
-  final AopScope scope;
+  final TarsiusScope scope;
 
   /// Local providers used when [queryClient] is null. Retained for backwards
   /// compatibility with existing embedders.

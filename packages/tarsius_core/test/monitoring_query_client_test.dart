@@ -2,21 +2,21 @@ import 'package:test/test.dart';
 import 'package:tarsius_core/tarsius_core.dart';
 
 class _RecordingMonitoringClient implements MonitoringQueryClient {
-  AopScope? metricsScope;
+  TarsiusScope? metricsScope;
   MetricsQuery? metricsQuery;
   String? metricsProviderId;
 
-  AopScope? logsScope;
+  TarsiusScope? logsScope;
   LogsQuery? logsQuery;
   String? logsProviderId;
 
-  AopScope? tracesScope;
+  TarsiusScope? tracesScope;
   TracesQuery? tracesQuery;
   String? tracesProviderId;
 
   @override
   Future<MetricsResult> queryMetrics({
-    required AopScope scope,
+    required TarsiusScope scope,
     required MetricsQuery query,
     String? providerId,
   }) async {
@@ -28,7 +28,7 @@ class _RecordingMonitoringClient implements MonitoringQueryClient {
 
   @override
   Future<LogsResult> queryLogs({
-    required AopScope scope,
+    required TarsiusScope scope,
     required LogsQuery query,
     String? providerId,
   }) async {
@@ -40,7 +40,7 @@ class _RecordingMonitoringClient implements MonitoringQueryClient {
 
   @override
   Future<TracesResult> queryTraces({
-    required AopScope scope,
+    required TarsiusScope scope,
     required TracesQuery query,
     String? providerId,
   }) async {
@@ -53,7 +53,7 @@ class _RecordingMonitoringClient implements MonitoringQueryClient {
 
 void main() {
   group('MonitoringQueryClient', () {
-    const scope = AopScope(
+    const scope = TarsiusScope(
       organizationId: 'org-a',
       applicationId: 'checkout',
       environmentId: 'production',

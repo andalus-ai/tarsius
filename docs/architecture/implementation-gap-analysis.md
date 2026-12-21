@@ -42,11 +42,11 @@ Direction: authenticated server-side query gateway; local gateway for self-hoste
 A transport-neutral query SPI, dashboard/embed remote routing, a pure-Dart HTTP client adapter, and a framework-neutral server gateway application service are implemented. The gateway enforces trusted-principal RBAC checks, query bounds, scoped provider resolution, process-local concurrency limits, upstream timeouts, and redacted audit records. An optional Shelf HTTP binding now maps the HTTP client contract to the framework-neutral gateway with bounded request parsing and safe response mapping. An optional OAuth 2.0 introspection adapter validates active status, issuer, API audience, expiry and not-before claims. An optional OIDC adapter performs discovery, local JWT signature verification against a bounded JWKS cache, and unknown-key refresh for rotation. Both resolve issuer + subject through the shared `GatewayPrincipalDirectory` SPI; Tarsius roles are never copied from token claims. Authorization-code/PKCE login and refresh-token lifecycle remain outside these gateway packages. Secret-backed provider resolver, resource-grant validation, durable audit store, distributed quotas, JWT revocation strategy, and live HTTP-client integration tests remain outstanding. See [Authorized Monitoring Query Boundary](authorized-monitoring-query-boundary.md).
 
 ### C. Tenant/resource model — partial
-AopScope models organization/application/environment. RoleAssignment adds optional organization/application/environment scoping. No complete first-class tenant, deployment, service, component or resource registry exists in the inspected core model.
+TarsiusScope models organization/application/environment. RoleAssignment adds optional organization/application/environment scoping. No complete first-class tenant, deployment, service, component or resource registry exists in the inspected core model.
 
 Impact: organization may carry too much meaning; multiple deployments and service-level authorization are not fully represented; UI scope is not tenant isolation.
 
-Direction: additive domain evolution. Keep AopScope as view/query context, not the complete security model.
+Direction: additive domain evolution. Keep TarsiusScope as view/query context, not the complete security model.
 
 ### D. Provider registry — partial
 Signal-specific interfaces are a good design. Provider resolution currently chooses the first registered provider implementing the requested type for @metrics/@logs/@traces. This depends on registration order unless deliberately controlled.

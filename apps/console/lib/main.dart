@@ -15,7 +15,7 @@ import 'persistence/secure_key_value_store.dart';
 
 /// Development-only escape hatch. It is rejected by the demo profile policy
 /// because even demos should exercise the authentication flow.
-const _authOff = bool.fromEnvironment('AOP_AUTH_OFF');
+const _authOff = bool.fromEnvironment('TARSIUS_AUTH_OFF');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,10 +25,7 @@ Future<void> main() async {
     profile = DeploymentProfileConfig.fromEnvironment();
   } on FormatException catch (error) {
     runApp(
-      DeploymentBlockedApp(
-        profileName: 'unknown',
-        issues: [error.toString()],
-      ),
+      DeploymentBlockedApp(profileName: 'unknown', issues: [error.toString()]),
     );
     return;
   }
@@ -51,17 +48,17 @@ Future<void> main() async {
   );
   if (issues.isNotEmpty) {
     runApp(
-      DeploymentBlockedApp(
-        profileName: profile.profile.name,
-        issues: issues,
-      ),
+      DeploymentBlockedApp(profileName: profile.profile.name, issues: issues),
     );
     return;
   }
 
   final prefs = await SharedPreferencesStore.create();
   final secrets = SecureKeyValueStore();
-  final persistence = await AopPersistence.open(store: prefs, secrets: secrets);
+  final persistence = await TarsiusPersistence.open(
+    store: prefs,
+    secrets: secrets,
+  );
   final store = InMemoryEventStore();
 
   // Demo fixtures are never seeded into a production runtime.

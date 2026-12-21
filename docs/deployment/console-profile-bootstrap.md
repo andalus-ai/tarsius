@@ -6,19 +6,19 @@ The console selects a deployment profile independently of Flutter's build mode.
 
 ```sh
 cd apps/console
-flutter run --dart-define=AOP_PROFILE=demo
+flutter run --dart-define=TARSIUS_PROFILE=demo
 ```
 
 Demo uses the existing local authentication, local preferences, and simulated
 telemetry adapters. Demo fixtures are seeded only when the selected profile is
-`demo`. Authentication remains enabled; the legacy `AOP_AUTH_OFF=true`
+`demo`. Authentication remains enabled; the legacy `TARSIUS_AUTH_OFF=true`
 development shortcut is rejected by profile validation.
 
 ## Production
 
 ```sh
 cd apps/console
-flutter run --dart-define=AOP_PROFILE=production
+flutter run --dart-define=TARSIUS_PROFILE=production
 ```
 
 The current console composition does not yet provide remote authentication,

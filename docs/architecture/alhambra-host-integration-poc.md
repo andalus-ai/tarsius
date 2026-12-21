@@ -20,7 +20,7 @@ Alhambra must not depend on Tarsius or import Tarsius-specific domain types.
 
 Compose one existing Tarsius dashboard inside an Alhambra host as a compiled Alhambra plugin. The host supplies authorized monitoring data through Tarsius-owned interfaces. The plugin contributes one view and one navigation entry. The existing standalone Tarsius console continues to work unchanged.
 
-The initial code scaffold now exists in `packages/tarsius_alhambra`: it implements `AlhambraPlugin`, contributes one dashboard view and one navigation entry, and wraps the existing `AopEmbeddedDashboard`. The package pins Alhambra's plugin API to commit `8d503f6c70d42247e6cc20a00b551e8d4b8c07b2`. A minimal host app now lives in `packages/tarsius_alhambra/example`; a package test drives activation and shutdown through `PluginHostLifecycle` and checks owner-scoped contribution cleanup. GitHub Actions now checks the package and builds the example. These checks have not yet completed successfully, so compilation and runtime compatibility remain unverified.
+The initial code scaffold now exists in `packages/tarsius_alhambra`: it implements `AlhambraPlugin`, contributes one dashboard view and one navigation entry, and wraps the existing `TarsiusEmbeddedDashboard`. The package pins Alhambra's plugin API to commit `8d503f6c70d42247e6cc20a00b551e8d4b8c07b2`. A minimal host app now lives in `packages/tarsius_alhambra/example`; a package test drives activation and shutdown through `PluginHostLifecycle` and checks owner-scoped contribution cleanup. GitHub Actions now checks the package and builds the example. These checks have not yet completed successfully, so compilation and runtime compatibility remain unverified.
 
 The first vertical slice is intentionally narrow:
 
@@ -70,7 +70,7 @@ The host composition root remains responsible for authentication, tenant selecti
 Proposed conceptual inputs to the adapter:
 
 - stable host instance ID;
-- immutable `AopScope`;
+- immutable `TarsiusScope`;
 - selected dashboard ID or dashboard definition;
 - a Tarsius-owned authorized monitoring facade;
 - optional lifecycle/diagnostic callback.

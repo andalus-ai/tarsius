@@ -1,8 +1,8 @@
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:test/test.dart';
 
-AopScope scope(String app, String env) =>
-    AopScope(organizationId: 'default', applicationId: app, environmentId: env);
+TarsiusScope scope(String app, String env) => TarsiusScope(
+    organizationId: 'default', applicationId: app, environmentId: env);
 
 PolicyAccessChecker checker(List<RoleAssignment> a) =>
     PolicyAccessChecker(Principal(id: 'u', displayName: 'U', assignments: a));

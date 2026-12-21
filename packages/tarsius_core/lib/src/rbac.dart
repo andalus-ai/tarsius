@@ -76,7 +76,11 @@ abstract final class BuiltInRoles {
     id: 'ops',
     name: 'Operations engineer',
     description: 'Developer plus alert rules and incident handling.',
-    permissions: {..._developer, Permission.alertsManage, Permission.incidentsManage},
+    permissions: {
+      ..._developer,
+      Permission.alertsManage,
+      Permission.incidentsManage
+    },
   );
   static final platformAdmin = Role(
     id: 'admin',
@@ -85,7 +89,13 @@ abstract final class BuiltInRoles {
     permissions: Permission.values.toSet(),
   );
 
-  static final List<Role> all = [viewer, auditor, developer, operationsEngineer, platformAdmin];
+  static final List<Role> all = [
+    viewer,
+    auditor,
+    developer,
+    operationsEngineer,
+    platformAdmin
+  ];
 
   static Role? byId(String id) {
     for (final r in all) {
@@ -109,9 +119,10 @@ class RoleAssignment {
   final String? applicationId;
   final String? environmentId;
 
-  bool get isGlobal => organizationId == null && applicationId == null && environmentId == null;
+  bool get isGlobal =>
+      organizationId == null && applicationId == null && environmentId == null;
 
-  bool matches(AopScope s) =>
+  bool matches(TarsiusScope s) =>
       (organizationId == null || organizationId == s.organizationId) &&
       (applicationId == null || applicationId == s.applicationId) &&
       (environmentId == null || environmentId == s.environmentId);
@@ -139,7 +150,8 @@ class RoleAssignment {
       o.environmentId == environmentId;
 
   @override
-  int get hashCode => Object.hash(roleId, organizationId, applicationId, environmentId);
+  int get hashCode =>
+      Object.hash(roleId, organizationId, applicationId, environmentId);
 
   String describe() =>
       '${BuiltInRoles.byId(roleId)?.name ?? roleId}${isGlobal ? '' : ' · ${applicationId ?? 'any app'}/${environmentId ?? 'any env'}'}';
@@ -178,7 +190,7 @@ class Principal {
 class AccessDeniedException implements Exception {
   AccessDeniedException(this.permission, this.scope);
   final Permission permission;
-  final AopScope? scope;
+  final TarsiusScope? scope;
 
   @override
   String toString() =>
@@ -188,7 +200,7 @@ class AccessDeniedException implements Exception {
 /// What the UI and query layers ask. Client-side checks are a usability and
 /// defence-in-depth layer; the server/BFF must enforce the same rules.
 abstract interface class AccessChecker {
-  bool can(Permission permission, {AopScope? scope});
+  bool can(Permission permission, {TarsiusScope? scope});
 
   /// True when the permission is granted for [applicationId] (or any app when
   /// null) in at least one environment.
@@ -196,15 +208,16 @@ abstract interface class AccessChecker {
 }
 
 extension AccessCheckerX on AccessChecker {
-  void require(Permission permission, {AopScope? scope}) {
-    if (!can(permission, scope: scope)) throw AccessDeniedException(permission, scope);
+  void require(Permission permission, {TarsiusScope? scope}) {
+    if (!can(permission, scope: scope))
+      throw AccessDeniedException(permission, scope);
   }
 }
 
 class AllowAllAccess implements AccessChecker {
   const AllowAllAccess();
   @override
-  bool can(Permission permission, {AopScope? scope}) => true;
+  bool can(Permission permission, {TarsiusScope? scope}) => true;
   @override
   bool canAnywhere(Permission permission, {String? applicationId}) => true;
 }
@@ -212,7 +225,7 @@ class AllowAllAccess implements AccessChecker {
 class DenyAllAccess implements AccessChecker {
   const DenyAllAccess();
   @override
-  bool can(Permission permission, {AopScope? scope}) => false;
+  bool can(Permission permission, {TarsiusScope? scope}) => false;
   @override
   bool canAnywhere(Permission permission, {String? applicationId}) => false;
 }
@@ -230,7 +243,7 @@ class PolicyAccessChecker implements AccessChecker {
   }
 
   @override
-  bool can(Permission permission, {AopScope? scope}) {
+  bool can(Permission permission, {TarsiusScope? scope}) {
     if (permission.global) return _any(permission, (a) => a.isGlobal);
     if (scope == null) return canAnywhere(permission);
     return _any(permission, (a) => a.matches(scope));
@@ -241,7 +254,10 @@ class PolicyAccessChecker implements AccessChecker {
     if (permission.global) return _any(permission, (a) => a.isGlobal);
     return _any(
       permission,
-      (a) => applicationId == null || a.applicationId == null || a.applicationId == applicationId,
+      (a) =>
+          applicationId == null ||
+          a.applicationId == null ||
+          a.applicationId == applicationId,
     );
   }
 }

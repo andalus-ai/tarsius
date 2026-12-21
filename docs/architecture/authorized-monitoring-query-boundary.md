@@ -29,19 +29,19 @@ from `tarsius_core.dart`:
 ```dart
 abstract interface class MonitoringQueryClient {
   Future<MetricsResult> queryMetrics({
-    required AopScope scope,
+    required TarsiusScope scope,
     required MetricsQuery query,
     String? providerId,
   });
 
   Future<LogsResult> queryLogs({
-    required AopScope scope,
+    required TarsiusScope scope,
     required LogsQuery query,
     String? providerId,
   });
 
   Future<TracesResult> queryTraces({
-    required AopScope scope,
+    required TarsiusScope scope,
     required TracesQuery query,
     String? providerId,
   });
@@ -68,7 +68,7 @@ the remote client SPI.
 
 Each request contains:
 
-- The requested `AopScope` as resource context, not proof of access.
+- The requested `TarsiusScope` as resource context, not proof of access.
 - The typed signal query and optional explicit provider ID.
 - No backend URL, bearer token, provider secret, or client-asserted identity.
 
@@ -128,7 +128,7 @@ Recommended configuration modes:
 
 The embed now accepts a host-supplied query client. Dashboard metrics, logs and traces providers route through it when present; otherwise they retain the existing local provider path. Explicit QuerySpec provider IDs are forwarded, while implicit primary-provider selection remains null for server-side resolution. Remote failures propagate and never fall back to direct local provider URLs.
 
-Operational-event queries remain backed by the configured local EventStore. Local provider configurations remain available for local mode and provider health/administration UI; they are not used as a fallback for remote signal queries. The Alhambra adapter can pass the query client through AopEmbedConfig without owning authentication or authorization.
+Operational-event queries remain backed by the configured local EventStore. Local provider configurations remain available for local mode and provider health/administration UI; they are not used as a fallback for remote signal queries. The Alhambra adapter can pass the query client through TarsiusEmbedConfig without owning authentication or authorization.
 
 The current hybrid capability is remote metrics/logs/traces plus a local operational-event store. It does not implement remote/local failover or remote event querying.
 
@@ -149,7 +149,7 @@ The client routes and envelopes are implemented by the optional `packages/tarsiu
 
 This boundary does not define:
 
-- a complete tenant/resource registry or replace `AopScope`;
+- a complete tenant/resource registry or replace `TarsiusScope`;
 - dashboard, alert, event-ingestion, or persistence APIs;
 - provider configuration CRUD or secret-management endpoints;
 - authorization-code/PKCE browser login, refresh-token storage, user provisioning, or token storage mechanism;

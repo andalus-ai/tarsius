@@ -32,23 +32,23 @@ class FakeMetrics implements TelemetryProvider, MetricsProvider {
 }
 
 AlertRule rule({int forEvals = 1, bool enabled = true}) => AlertRule(
-  id: 'r1',
-  name: 'High',
-  query: const QuerySpec(
-    kind: SignalKind.metrics,
-    providerId: 'fake',
-    expression: 'x',
-  ),
-  scope: const AopScope(
-    organizationId: 'o',
-    applicationId: 'a',
-    environmentId: 'e',
-  ),
-  comparator: AlertComparator.gt,
-  threshold: 10,
-  forEvaluations: forEvals,
-  enabled: enabled,
-);
+      id: 'r1',
+      name: 'High',
+      query: const QuerySpec(
+        kind: SignalKind.metrics,
+        providerId: 'fake',
+        expression: 'x',
+      ),
+      scope: const TarsiusScope(
+        organizationId: 'o',
+        applicationId: 'a',
+        environmentId: 'e',
+      ),
+      comparator: AlertComparator.gt,
+      threshold: 10,
+      forEvaluations: forEvals,
+      enabled: enabled,
+    );
 
 void main() {
   late FakeMetrics fake;
@@ -63,7 +63,9 @@ void main() {
     engine = AlertEngine(channels: [CallbackChannel('test', delivered.add)]);
   });
 
-  test('opens only after the breach lasts forEvaluations, then resolves on recovery', () async {
+  test(
+      'opens only after the breach lasts forEvaluations, then resolves on recovery',
+      () async {
     fake.value = 50;
     await engine.evaluate([rule(forEvals: 2)], registry);
     expect(engine.incidents, isEmpty);

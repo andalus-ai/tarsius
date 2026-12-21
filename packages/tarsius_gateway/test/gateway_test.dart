@@ -5,7 +5,7 @@ import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_gateway/tarsius_gateway.dart';
 import 'package:tarsius_providers/tarsius_providers.dart';
 
-const scope = AopScope(
+const scope = TarsiusScope(
   organizationId: 'org-a',
   applicationId: 'app-a',
   environmentId: 'prod',
@@ -37,15 +37,19 @@ class FakeResolver implements ScopedProviderResolver {
   final metricsProvider = FakeMetrics();
   int resolutions = 0;
   @override
-  Future<MetricsProvider> metrics(AopScope scope, String? providerId) async {
+  Future<MetricsProvider> metrics(
+    TarsiusScope scope,
+    String? providerId,
+  ) async {
     resolutions++;
     return metricsProvider;
   }
+
   @override
-  Future<LogsProvider> logs(AopScope scope, String? providerId) =>
+  Future<LogsProvider> logs(TarsiusScope scope, String? providerId) =>
       throw UnimplementedError();
   @override
-  Future<TracesProvider> traces(AopScope scope, String? providerId) =>
+  Future<TracesProvider> traces(TarsiusScope scope, String? providerId) =>
       throw UnimplementedError();
 }
 
@@ -55,7 +59,7 @@ class FakeAudit implements GatewayAuditSink {
   Future<void> record(GatewayAuditRecord record) async => records.add(record);
 }
 
-Principal principalFor(AopScope allowedScope) => Principal(
+Principal principalFor(TarsiusScope allowedScope) => Principal(
   id: 'user-1',
   displayName: 'Test User',
   assignments: [
@@ -95,8 +99,9 @@ void main() {
           step: const Duration(seconds: 15),
         ),
       ),
-      throwsA(isA<GatewayException>()
-          .having((e) => e.statusCode, 'status', 401)),
+      throwsA(
+        isA<GatewayException>().having((e) => e.statusCode, 'status', 401),
+      ),
     );
     await expectLater(
       gateway.queryMetrics(
@@ -108,35 +113,44 @@ void main() {
           step: const Duration(seconds: 15),
         ),
       ),
-      throwsA(isA<GatewayException>()
-          .having((e) => e.code, 'code', 'unauthenticated')),
+      throwsA(
+        isA<GatewayException>().having(
+          (e) => e.code,
+          'code',
+          'unauthenticated',
+        ),
+      ),
     );
     expect(resolver.resolutions, 0);
   });
 
-  test('authorizes scope before resolving provider and audits denial', () async {
-    const otherScope = AopScope(
-      organizationId: 'org-b',
-      applicationId: 'app-b',
-      environmentId: 'prod',
-    );
-    await expectLater(
-      gateway.queryMetrics(
-        bearerToken: 'valid',
-        scope: otherScope,
-        query: MetricsQuery(
-          expression: 'up',
-          range: queryRange,
-          step: const Duration(seconds: 15),
+  test(
+    'authorizes scope before resolving provider and audits denial',
+    () async {
+      const otherScope = TarsiusScope(
+        organizationId: 'org-b',
+        applicationId: 'app-b',
+        environmentId: 'prod',
+      );
+      await expectLater(
+        gateway.queryMetrics(
+          bearerToken: 'valid',
+          scope: otherScope,
+          query: MetricsQuery(
+            expression: 'up',
+            range: queryRange,
+            step: const Duration(seconds: 15),
+          ),
         ),
-      ),
-      throwsA(isA<GatewayException>()
-          .having((e) => e.statusCode, 'status', 403)),
-    );
-    expect(resolver.resolutions, 0);
-    expect(audit.records.single.outcome, 'denied');
-    expect(audit.records.single.reasonCode, 'forbidden');
-  });
+        throwsA(
+          isA<GatewayException>().having((e) => e.statusCode, 'status', 403),
+        ),
+      );
+      expect(resolver.resolutions, 0);
+      expect(audit.records.single.outcome, 'denied');
+      expect(audit.records.single.reasonCode, 'forbidden');
+    },
+  );
 
   test('routes authorized metrics query and audits success', () async {
     final result = await gateway.queryMetrics(
@@ -170,8 +184,13 @@ void main() {
           step: const Duration(seconds: 15),
         ),
       ),
-      throwsA(isA<GatewayException>()
-          .having((e) => e.code, 'code', 'query_range_rejected')),
+      throwsA(
+        isA<GatewayException>().having(
+          (e) => e.code,
+          'code',
+          'query_range_rejected',
+        ),
+      ),
     );
     expect(resolver.resolutions, 0);
   });
@@ -187,8 +206,13 @@ void main() {
           step: const Duration(seconds: 1),
         ),
       ),
-      throwsA(isA<GatewayException>()
-          .having((e) => e.code, 'code', 'query_step_rejected')),
+      throwsA(
+        isA<GatewayException>().having(
+          (e) => e.code,
+          'code',
+          'query_step_rejected',
+        ),
+      ),
     );
     expect(resolver.resolutions, 0);
   });
@@ -200,8 +224,13 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     await expectLater(
       limiter.run('user-1', () async => 'second'),
-      throwsA(isA<GatewayException>()
-          .having((e) => e.code, 'code', 'query_concurrency_limit')),
+      throwsA(
+        isA<GatewayException>().having(
+          (e) => e.code,
+          'code',
+          'query_concurrency_limit',
+        ),
+      ),
     );
     gate.complete();
     await first;

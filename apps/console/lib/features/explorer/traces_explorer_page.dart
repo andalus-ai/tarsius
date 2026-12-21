@@ -65,7 +65,7 @@ class _TracesExplorerPageState extends ConsumerState<TracesExplorerPage> {
       Expanded(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: AopCard(child: TraceListView(spec: _spec)),
+          child: TarsiusCard(child: TraceListView(spec: _spec)),
         ),
       ),
     ],

@@ -1,5 +1,5 @@
 name: tarsius_alerts
-description: Riverpod state and UI for AOP alert rules, incidents and notifications.
+description: Riverpod state and UI for TARSIUS alert rules, incidents and notifications.
 version: 0.1.0
 publish_to: none
 environment:

@@ -11,7 +11,8 @@ Future<void> showRuleEditor(
   WidgetRef ref, {
   AlertRule? existing,
 }) {
-  final AopScope scope = existing?.scope ?? ref.read<AopScope>(scopeProvider);
+  final TarsiusScope scope =
+      existing?.scope ?? ref.read<TarsiusScope>(scopeProvider);
   final registry = ref.read(providerRegistryProvider);
   final providerIds = [
     '@metrics',
@@ -179,7 +180,7 @@ Future<void> showRuleEditor(
                 );
                 return;
               }
-              final ruleScope = AopScope(
+              final ruleScope = TarsiusScope(
                 organizationId: scope.organizationId,
                 applicationId: app.text.trim(),
                 environmentId: env,

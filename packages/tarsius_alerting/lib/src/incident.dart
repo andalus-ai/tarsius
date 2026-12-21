@@ -31,7 +31,7 @@ class Incident {
   final AlertSeverity severity;
   final IncidentStatus status;
   final DateTime openedAt;
-  final AopScope scope;
+  final TarsiusScope scope;
   final AlertComparator comparator;
   final double threshold;
   final double firstValue;
@@ -52,45 +52,47 @@ class Incident {
     DateTime? acknowledgedAt,
     DateTime? resolvedAt,
     String? resolveReason,
-  }) => Incident(
-    id: id,
-    ruleId: ruleId,
-    ruleName: ruleName,
-    series: series,
-    severity: severity,
-    status: status ?? this.status,
-    openedAt: openedAt,
-    scope: scope,
-    comparator: comparator,
-    threshold: threshold,
-    firstValue: firstValue,
-    worstValue: worstValue ?? this.worstValue,
-    lastValue: lastValue ?? this.lastValue,
-    acknowledgedAt: acknowledgedAt ?? this.acknowledgedAt,
-    resolvedAt: resolvedAt ?? this.resolvedAt,
-    resolveReason: resolveReason ?? this.resolveReason,
-  );
+  }) =>
+      Incident(
+        id: id,
+        ruleId: ruleId,
+        ruleName: ruleName,
+        series: series,
+        severity: severity,
+        status: status ?? this.status,
+        openedAt: openedAt,
+        scope: scope,
+        comparator: comparator,
+        threshold: threshold,
+        firstValue: firstValue,
+        worstValue: worstValue ?? this.worstValue,
+        lastValue: lastValue ?? this.lastValue,
+        acknowledgedAt: acknowledgedAt ?? this.acknowledgedAt,
+        resolvedAt: resolvedAt ?? this.resolvedAt,
+        resolveReason: resolveReason ?? this.resolveReason,
+      );
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'ruleId': ruleId,
-    'ruleName': ruleName,
-    'series': series,
-    'severity': severity.name,
-    'status': status.name,
-    'scope': scope.toJson(),
-    'comparator': comparator.name,
-    'threshold': threshold,
-    'condition': '${comparator.symbol} $threshold',
-    'openedAt': openedAt.toUtc().toIso8601String(),
-    if (acknowledgedAt != null)
-      'acknowledgedAt': acknowledgedAt!.toUtc().toIso8601String(),
-    if (resolvedAt != null) 'resolvedAt': resolvedAt!.toUtc().toIso8601String(),
-    if (resolveReason != null) 'resolveReason': resolveReason,
-    'firstValue': firstValue,
-    'worstValue': worstValue,
-    'lastValue': lastValue,
-  };
+        'id': id,
+        'ruleId': ruleId,
+        'ruleName': ruleName,
+        'series': series,
+        'severity': severity.name,
+        'status': status.name,
+        'scope': scope.toJson(),
+        'comparator': comparator.name,
+        'threshold': threshold,
+        'condition': '${comparator.symbol} $threshold',
+        'openedAt': openedAt.toUtc().toIso8601String(),
+        if (acknowledgedAt != null)
+          'acknowledgedAt': acknowledgedAt!.toUtc().toIso8601String(),
+        if (resolvedAt != null)
+          'resolvedAt': resolvedAt!.toUtc().toIso8601String(),
+        if (resolveReason != null) 'resolveReason': resolveReason,
+        'firstValue': firstValue,
+        'worstValue': worstValue,
+        'lastValue': lastValue,
+      };
 }
 
 extension IncidentJson on Incident {
@@ -105,7 +107,8 @@ extension IncidentJson on Incident {
       severity: AlertSeverity.values.byName(j['severity'] as String),
       status: IncidentStatus.values.byName(j['status'] as String),
       openedAt: DateTime.parse(j['openedAt'] as String),
-      scope: AopScope.fromJson(Map<String, dynamic>.from(j['scope'] as Map)),
+      scope:
+          TarsiusScope.fromJson(Map<String, dynamic>.from(j['scope'] as Map)),
       comparator: AlertComparator.values.byName(j['comparator'] as String),
       threshold: (j['threshold'] as num).toDouble(),
       firstValue: (j['firstValue'] as num).toDouble(),
@@ -131,8 +134,8 @@ class IncidentEvent {
   final DateTime at;
 
   Map<String, dynamic> toJson() => {
-    'event': type.name,
-    'at': at.toUtc().toIso8601String(),
-    'incident': incident.toJson(),
-  };
+        'event': type.name,
+        'at': at.toUtc().toIso8601String(),
+        'incident': incident.toJson(),
+      };
 }

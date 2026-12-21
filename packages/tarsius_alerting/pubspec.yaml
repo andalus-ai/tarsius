@@ -1,5 +1,5 @@
 name: tarsius_alerting
-description: Alert rules, incident lifecycle engine and notification channels for AOP (pure Dart).
+description: Alert rules, incident lifecycle engine and notification channels for TARSIUS (pure Dart).
 version: 0.1.0
 publish_to: none
 environment:

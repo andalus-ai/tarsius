@@ -15,18 +15,15 @@ abstract interface class GatewayAuthenticator {
 /// pair and load active role assignments from a trusted server-side source.
 /// Never derive Tarsius permissions directly from token claims.
 abstract interface class GatewayPrincipalDirectory {
-  Future<Principal?> resolve({
-    required String issuer,
-    required String subject,
-  });
+  Future<Principal?> resolve({required String issuer, required String subject});
 }
 
 /// Resolves providers only within a server-authorized scope. Implementations
 /// must load connection secrets from server-side storage, never from requests.
 abstract interface class ScopedProviderResolver {
-  Future<MetricsProvider> metrics(AopScope scope, String? providerId);
-  Future<LogsProvider> logs(AopScope scope, String? providerId);
-  Future<TracesProvider> traces(AopScope scope, String? providerId);
+  Future<MetricsProvider> metrics(TarsiusScope scope, String? providerId);
+  Future<LogsProvider> logs(TarsiusScope scope, String? providerId);
+  Future<TracesProvider> traces(TarsiusScope scope, String? providerId);
 }
 
 /// Durable, redacted audit sink. Do not include bearer tokens, query payloads,
@@ -48,7 +45,7 @@ class GatewayAuditRecord {
 
   final String actorId;
   final Permission permission;
-  final AopScope scope;
+  final TarsiusScope scope;
   final String outcome;
   final DateTime at;
   final String? providerId;
@@ -119,15 +116,16 @@ class MonitoringQueryGateway {
     GatewayPolicy policy = const GatewayPolicy(),
     PrincipalConcurrencyLimiter? limiter,
     DateTime Function()? clock,
-  })  : _authenticator = authenticator,
-        _providers = providers,
-        _audit = audit,
-        _policy = policy,
-        _limiter = limiter ??
-            PrincipalConcurrencyLimiter(
-              maxConcurrent: policy.maxConcurrentPerPrincipal,
-            ),
-        _clock = clock ?? DateTime.now;
+  }) : _authenticator = authenticator,
+       _providers = providers,
+       _audit = audit,
+       _policy = policy,
+       _limiter =
+           limiter ??
+           PrincipalConcurrencyLimiter(
+             maxConcurrent: policy.maxConcurrentPerPrincipal,
+           ),
+       _clock = clock ?? DateTime.now;
 
   final GatewayAuthenticator _authenticator;
   final ScopedProviderResolver _providers;
@@ -147,7 +145,7 @@ class MonitoringQueryGateway {
     return principal;
   }
 
-  void _validateScope(AopScope scope) {
+  void _validateScope(TarsiusScope scope) {
     if (scope.organizationId.trim().isEmpty ||
         scope.applicationId.trim().isEmpty ||
         scope.environmentId.trim().isEmpty) {
@@ -167,7 +165,11 @@ class MonitoringQueryGateway {
     }
   }
 
-  void _authorize(Principal principal, Permission permission, AopScope scope) {
+  void _authorize(
+    Principal principal,
+    Permission permission,
+    TarsiusScope scope,
+  ) {
     if (!PolicyAccessChecker(principal).can(permission, scope: scope)) {
       throw GatewayException('forbidden', 403);
     }
@@ -176,7 +178,7 @@ class MonitoringQueryGateway {
   Future<T> _execute<T>({
     required Principal principal,
     required Permission permission,
-    required AopScope scope,
+    required TarsiusScope scope,
     required String? providerId,
     required Future<T> Function() action,
   }) async {
@@ -207,29 +209,30 @@ class MonitoringQueryGateway {
       reason = 'upstream_failure';
       throw const GatewayException('upstream_failure', 502);
     } finally {
-      await _audit.record(GatewayAuditRecord(
-        actorId: principal.id,
-        permission: permission,
-        scope: scope,
-        providerId: providerId,
-        outcome: outcome,
-        reasonCode: reason,
-        at: started,
-      ));
+      await _audit.record(
+        GatewayAuditRecord(
+          actorId: principal.id,
+          permission: permission,
+          scope: scope,
+          providerId: providerId,
+          outcome: outcome,
+          reasonCode: reason,
+          at: started,
+        ),
+      );
     }
   }
 
   Future<MetricsResult> queryMetrics({
     required String bearerToken,
-    required AopScope scope,
+    required TarsiusScope scope,
     required MetricsQuery query,
     String? providerId,
   }) async {
     final principal = await _principal(bearerToken);
     _validateScope(scope);
     _validateRange(query.range);
-    if (query.step < _policy.minMetricsStep ||
-        query.step <= Duration.zero) {
+    if (query.step < _policy.minMetricsStep || query.step <= Duration.zero) {
       // A smaller step means more samples and is intentionally rejected.
       throw const GatewayException('query_step_rejected', 400);
     }
@@ -241,21 +244,22 @@ class MonitoringQueryGateway {
       permission: Permission.metricsQuery,
       scope: scope,
       providerId: providerId,
-      action: () async => (await _providers.metrics(scope, providerId))
-          .queryMetrics(query),
+      action: () async =>
+          (await _providers.metrics(scope, providerId)).queryMetrics(query),
     );
   }
 
   Future<LogsResult> queryLogs({
     required String bearerToken,
-    required AopScope scope,
+    required TarsiusScope scope,
     required LogsQuery query,
     String? providerId,
   }) async {
     final principal = await _principal(bearerToken);
     _validateScope(scope);
     _validateRange(query.range);
-    if (query.limit < 1 || query.limit > _policy.maxLogsLimit ||
+    if (query.limit < 1 ||
+        query.limit > _policy.maxLogsLimit ||
         query.expression.length > 4096) {
       throw const GatewayException('query_limit_rejected', 400);
     }
@@ -271,14 +275,15 @@ class MonitoringQueryGateway {
 
   Future<TracesResult> queryTraces({
     required String bearerToken,
-    required AopScope scope,
+    required TarsiusScope scope,
     required TracesQuery query,
     String? providerId,
   }) async {
     final principal = await _principal(bearerToken);
     _validateScope(scope);
     _validateRange(query.range);
-    if (query.limit < 1 || query.limit > _policy.maxTracesLimit ||
+    if (query.limit < 1 ||
+        query.limit > _policy.maxTracesLimit ||
         query.service.length > 512) {
       throw const GatewayException('query_limit_rejected', 400);
     }

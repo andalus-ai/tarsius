@@ -5,22 +5,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'tarsius_embed_config.dart';
 
-/// Gives [child] a fully isolated AOP state container so embedded monitoring
+/// Gives [child] a fully isolated TARSIUS state container so embedded monitoring
 /// never shares providers, scope or refresh timers with the host application.
-class AopEmbeddedHost extends StatefulWidget {
-  const AopEmbeddedHost({super.key, required this.config, required this.child});
+class TarsiusEmbeddedHost extends StatefulWidget {
+  const TarsiusEmbeddedHost({
+    super.key,
+    required this.config,
+    required this.child,
+  });
 
-  final AopEmbedConfig config;
+  final TarsiusEmbedConfig config;
   final Widget child;
 
   @override
-  State<AopEmbeddedHost> createState() => _AopEmbeddedHostState();
+  State<TarsiusEmbeddedHost> createState() => _TarsiusEmbeddedHostState();
 }
 
-class _AopEmbeddedHostState extends State<AopEmbeddedHost> {
+class _TarsiusEmbeddedHostState extends State<TarsiusEmbeddedHost> {
   late ProviderContainer _container = _create(widget.config);
 
-  static ProviderContainer _create(AopEmbedConfig c) => ProviderContainer(
+  static ProviderContainer _create(TarsiusEmbedConfig c) => ProviderContainer(
     overrides: [
       providerConfigsProvider.overrideWith(
         () => ProviderConfigsNotifier(c.providers),
@@ -41,7 +45,7 @@ class _AopEmbeddedHostState extends State<AopEmbeddedHost> {
   );
 
   @override
-  void didUpdateWidget(AopEmbeddedHost old) {
+  void didUpdateWidget(TarsiusEmbeddedHost old) {
     super.didUpdateWidget(old);
     if (!identical(old.config, widget.config)) {
       final previous = _container;

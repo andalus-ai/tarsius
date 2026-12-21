@@ -16,8 +16,8 @@ The host owns plugin construction, startup/shutdown, authentication, authorizati
 
 ```dart
 final monitoringPlugin = TarsiusMonitoringPlugin(
-  config: AopEmbedConfig(
-    scope: const AopScope(
+  config: TarsiusEmbedConfig(
+    scope: const TarsiusScope(
       organizationId: 'acme',
       applicationId: 'gamelan',
       environmentId: 'production',

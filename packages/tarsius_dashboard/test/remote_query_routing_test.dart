@@ -4,14 +4,14 @@ import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_dashboard/tarsius_dashboard.dart';
 
 class _FakeMonitoringQueryClient implements MonitoringQueryClient {
-  AopScope? metricsScope;
+  TarsiusScope? metricsScope;
   MetricsQuery? metricsQuery;
   String? metricsProviderId;
   int metricsCalls = 0;
 
   @override
   Future<MetricsResult> queryMetrics({
-    required AopScope scope,
+    required TarsiusScope scope,
     required MetricsQuery query,
     String? providerId,
   }) async {
@@ -24,14 +24,14 @@ class _FakeMonitoringQueryClient implements MonitoringQueryClient {
 
   @override
   Future<LogsResult> queryLogs({
-    required AopScope scope,
+    required TarsiusScope scope,
     required LogsQuery query,
     String? providerId,
   }) async => const LogsResult(entries: []);
 
   @override
   Future<TracesResult> queryTraces({
-    required AopScope scope,
+    required TarsiusScope scope,
     required TracesQuery query,
     String? providerId,
   }) async => const TracesResult(traces: []);
@@ -39,63 +39,67 @@ class _FakeMonitoringQueryClient implements MonitoringQueryClient {
 
 void main() {
   group('remote monitoring query routing', () {
-    const scope = AopScope(
+    const scope = TarsiusScope(
       organizationId: 'org-a',
       applicationId: 'checkout',
       environmentId: 'production',
     );
 
-    test('routes metrics to host client with scope and explicit provider',
-        () async {
-      final client = _FakeMonitoringQueryClient();
-      final container = ProviderContainer(
-        overrides: [
-          scopeProvider.overrideWith(() => ScopeNotifier(scope)),
-          monitoringQueryClientProvider.overrideWithValue(client),
-        ],
-      );
-      addTearDown(container.dispose);
+    test(
+      'routes metrics to host client with scope and explicit provider',
+      () async {
+        final client = _FakeMonitoringQueryClient();
+        final container = ProviderContainer(
+          overrides: [
+            scopeProvider.overrideWith(() => ScopeNotifier(scope)),
+            monitoringQueryClientProvider.overrideWithValue(client),
+          ],
+        );
+        addTearDown(container.dispose);
 
-      final result = await container.read(
-        metricsResultProvider(
-          const QuerySpec(
-            kind: SignalKind.metrics,
-            expression: 'requests_total',
-            providerId: 'prom-eu',
-          ),
-        ).future,
-      );
+        final result = await container.read(
+          metricsResultProvider(
+            const QuerySpec(
+              kind: SignalKind.metrics,
+              expression: 'requests_total',
+              providerId: 'prom-eu',
+            ),
+          ).future,
+        );
 
-      expect(result.series, isEmpty);
-      expect(client.metricsCalls, 1);
-      expect(client.metricsScope, scope);
-      expect(client.metricsQuery?.expression, 'requests_total');
-      expect(client.metricsProviderId, 'prom-eu');
-    });
+        expect(result.series, isEmpty);
+        expect(client.metricsCalls, 1);
+        expect(client.metricsScope, scope);
+        expect(client.metricsQuery?.expression, 'requests_total');
+        expect(client.metricsProviderId, 'prom-eu');
+      },
+    );
 
-    test('passes null provider when dashboard uses primary-provider alias',
-        () async {
-      final client = _FakeMonitoringQueryClient();
-      final container = ProviderContainer(
-        overrides: [
-          scopeProvider.overrideWith(() => ScopeNotifier(scope)),
-          monitoringQueryClientProvider.overrideWithValue(client),
-        ],
-      );
-      addTearDown(container.dispose);
+    test(
+      'passes null provider when dashboard uses primary-provider alias',
+      () async {
+        final client = _FakeMonitoringQueryClient();
+        final container = ProviderContainer(
+          overrides: [
+            scopeProvider.overrideWith(() => ScopeNotifier(scope)),
+            monitoringQueryClientProvider.overrideWithValue(client),
+          ],
+        );
+        addTearDown(container.dispose);
 
-      await container.read(
-        metricsResultProvider(
-          const QuerySpec(
-            kind: SignalKind.metrics,
-            expression: 'requests_total',
-          ),
-        ).future,
-      );
+        await container.read(
+          metricsResultProvider(
+            const QuerySpec(
+              kind: SignalKind.metrics,
+              expression: 'requests_total',
+            ),
+          ).future,
+        );
 
-      expect(client.metricsCalls, 1);
-      expect(client.metricsProviderId, isNull);
-    });
+        expect(client.metricsCalls, 1);
+        expect(client.metricsProviderId, isNull);
+      },
+    );
 
     test('does not silently fall back when remote client fails', () async {
       final client = _FailingMonitoringQueryClient();
@@ -126,7 +130,7 @@ void main() {
 class _FailingMonitoringQueryClient extends _FakeMonitoringQueryClient {
   @override
   Future<MetricsResult> queryMetrics({
-    required AopScope scope,
+    required TarsiusScope scope,
     required MetricsQuery query,
     String? providerId,
   }) async {

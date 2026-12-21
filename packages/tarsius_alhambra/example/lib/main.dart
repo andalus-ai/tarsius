@@ -13,8 +13,8 @@ Future<void> main() async {
 
   final manager = PluginManager();
   final plugin = TarsiusMonitoringPlugin(
-    config: const AopEmbedConfig(
-      scope: AopScope(
+    config: const TarsiusEmbedConfig(
+      scope: TarsiusScope(
         organizationId: 'demo-org',
         applicationId: 'demo-app',
         environmentId: 'development',
@@ -42,10 +42,7 @@ Future<void> main() async {
     throw StateError('Tarsius plugin activation failed: ${startup.error}');
   }
 
-  runApp(TarsiusMonitoringHost(
-    manager: manager,
-    lifecycle: lifecycle,
-  ));
+  runApp(TarsiusMonitoringHost(manager: manager, lifecycle: lifecycle));
 }
 
 /// Minimal host composition: Alhambra owns activation and contribution
@@ -83,7 +80,9 @@ class _TarsiusMonitoringHostState extends State<TarsiusMonitoringHost> {
     if (view == null || navigation == null) {
       return const MaterialApp(
         home: Scaffold(
-          body: Center(child: Text('Tarsius monitoring contribution unavailable')),
+          body: Center(
+            child: Text('Tarsius monitoring contribution unavailable'),
+          ),
         ),
       );
     }

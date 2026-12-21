@@ -9,7 +9,7 @@ Flutter app.
 | Package | Depends on Flutter? | Responsibility |
 |---|---|---|
 | `apps/console` | yes | Standalone console: dashboards, explorers, provider admin |
-| `packages/tarsius_embed` | yes | Embedding SDK: `AopEmbeddedDashboard`, `AopEmbeddedPanel` (isolated state) |
+| `packages/tarsius_embed` | yes | Embedding SDK: `TarsiusEmbeddedDashboard`, `TarsiusEmbeddedPanel` (isolated state) |
 | `packages/tarsius_auth` | yes | Sign-in, session, RBAC wiring, audit trail, user admin UI |
 | `packages/tarsius_editor` | yes | Visual dashboard editor with live preview and undo/redo |
 | `packages/tarsius_persistence` | yes | Restore/save dashboards, rules, providers, scope, incidents |
@@ -77,7 +77,7 @@ users, audit and data reset are *global* permissions: only an unscoped assignmen
   setup with no default password, lock-out with back-off, session token in secure storage, last-admin
   protection, user admin UI), `RemoteAuthProvider` (your server/BFF: `POST /auth/login`,
   `GET /auth/session`, `POST /auth/logout` — see its doc comment), `StaticAuthProvider` (dev:
-  `--dart-define=AOP_AUTH_OFF=true`, runs as admin, never ship). A browser-based OIDC sign-in provider would implement this client SPI separately; the gateway OIDC adapter below validates API access tokens on the server.
+  `--dart-define=TARSIUS_AUTH_OFF=true`, runs as admin, never ship). A browser-based OIDC sign-in provider would implement this client SPI separately; the gateway OIDC adapter below validates API access tokens on the server.
 - **Enforcement points:** navigation, edit/manage controls, scope selector (only permitted apps/environments),
   query providers (`AccessDeniedException` in panels), alert evaluation (rules outside your access are skipped)
   and incident lists. Feature packages only know `AccessChecker`; embeds default to allow-all.
@@ -162,12 +162,12 @@ rate(type{...})   sum(type{...} @attr)   avg(type{...} @durationMs)   ratio(type
 ```
 `application` / `environment` matchers are scope; other matchers filter attributes (and are the
 numerator of `ratio`). A host app reports events with `store.append(OperationalEvent(...))` and
-passes the same store to `AopEmbedConfig(eventStore: store)`. The `eventStream` panel lists recent
+passes the same store to `TarsiusEmbedConfig(eventStore: store)`. The `eventStream` panel lists recent
 events. The console seeds and streams demo events (`features/demo/demo_feed.dart`).
 
 ## Charts: Tenun
 `TimeSeriesChart` and `ArcGauge` are rendered by [tenun](https://github.com/andalus-ai/tenun)
-behind AOP's own widget API; only `tenun_line_config.dart` and `arc_gauge.dart` import Tenun.
+behind TARSIUS's own widget API; only `tenun_line_config.dart` and `arc_gauge.dart` import Tenun.
 - Tenun is a git dependency; the **root app must override `tenun` and `tenun_core`**
   (see `apps/console/pubspec.yaml`). Host apps embedding `tarsius_embed` need the same overrides.
 - Tenun's line chart is category-based with a 0-based Y axis and integer labels, so

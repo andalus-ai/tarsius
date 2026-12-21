@@ -7,7 +7,7 @@ import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_http_client/tarsius_http_client.dart';
 
 void main() {
-  const scope = AopScope(
+  const scope = TarsiusScope(
     organizationId: 'org-1',
     applicationId: 'app-1',
     environmentId: 'prod',
@@ -17,43 +17,53 @@ void main() {
     to: DateTime.utc(2026, 1, 2),
   );
 
-  test('sends bearer token, scope and explicit provider, decodes metrics', () async {
-    late http.Request captured;
-    final client = TarsiusHttpMonitoringQueryClient(
-      baseUri: Uri.parse('https://api.example.test/'),
-      accessTokenProvider: () async => 'test-token',
-      httpClient: MockClient((request) async {
-        captured = request;
-        return http.Response(jsonEncode({
-          'elapsedMs': 12,
-          'series': [{
-            'name': 'cpu',
-            'labels': {'host': 'node-1'},
-            'points': [{'time': '2026-01-01T00:00:00Z', 'value': 0.75}],
-          }],
-        }), 200);
-      }),
-    );
+  test(
+    'sends bearer token, scope and explicit provider, decodes metrics',
+    () async {
+      late http.Request captured;
+      final client = TarsiusHttpMonitoringQueryClient(
+        baseUri: Uri.parse('https://api.example.test/'),
+        accessTokenProvider: () async => 'test-token',
+        httpClient: MockClient((request) async {
+          captured = request;
+          return http.Response(
+            jsonEncode({
+              'elapsedMs': 12,
+              'series': [
+                {
+                  'name': 'cpu',
+                  'labels': {'host': 'node-1'},
+                  'points': [
+                    {'time': '2026-01-01T00:00:00Z', 'value': 0.75},
+                  ],
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
 
-    final result = await client.queryMetrics(
-      scope: scope,
-      query: MetricsQuery(
-        expression: 'cpu_usage',
-        range: range,
-        step: const Duration(seconds: 15),
-      ),
-      providerId: 'prometheus-main',
-    );
+      final result = await client.queryMetrics(
+        scope: scope,
+        query: MetricsQuery(
+          expression: 'cpu_usage',
+          range: range,
+          step: const Duration(seconds: 15),
+        ),
+        providerId: 'prometheus-main',
+      );
 
-    expect(captured.url.path, '/api/v1/telemetry/metrics:query');
-    expect(captured.headers['authorization'], 'Bearer test-token');
-    final body = jsonDecode(captured.body) as Map<String, dynamic>;
-    expect(body['scope'], scope.toJson());
-    expect(body['providerId'], 'prometheus-main');
-    expect(body['query']['stepSeconds'], 15);
-    expect(result.series.single.latest, 0.75);
-    expect(result.elapsed, const Duration(milliseconds: 12));
-  });
+      expect(captured.url.path, '/api/v1/telemetry/metrics:query');
+      expect(captured.headers['authorization'], 'Bearer test-token');
+      final body = jsonDecode(captured.body) as Map<String, dynamic>;
+      expect(body['scope'], scope.toJson());
+      expect(body['providerId'], 'prometheus-main');
+      expect(body['query']['stepSeconds'], 15);
+      expect(result.series.single.latest, 0.75);
+      expect(result.elapsed, const Duration(milliseconds: 12));
+    },
+  );
 
   test('omits providerId when server should select primary provider', () async {
     late http.Request captured;
@@ -76,17 +86,20 @@ void main() {
     final client = TarsiusHttpMonitoringQueryClient(
       baseUri: Uri.parse('https://api.example.test'),
       accessTokenProvider: () async => 'token',
-      httpClient: MockClient((_) async =>
-          http.Response('private upstream detail', 403)),
+      httpClient: MockClient(
+        (_) async => http.Response('private upstream detail', 403),
+      ),
     );
     await expectLater(
       client.queryTraces(
         scope: scope,
         query: TracesQuery(range: range),
       ),
-      throwsA(isA<MonitoringApiException>()
-          .having((e) => e.code, 'code', 'forbidden')
-          .having((e) => e.statusCode, 'statusCode', 403)),
+      throwsA(
+        isA<MonitoringApiException>()
+            .having((e) => e.code, 'code', 'forbidden')
+            .having((e) => e.statusCode, 'statusCode', 403),
+      ),
     );
   });
 
@@ -102,8 +115,13 @@ void main() {
         scope: scope,
         query: LogsQuery(expression: '', range: range),
       ),
-      throwsA(isA<MonitoringApiException>()
-          .having((e) => e.code, 'code', 'response_too_large')),
+      throwsA(
+        isA<MonitoringApiException>().having(
+          (e) => e.code,
+          'code',
+          'response_too_large',
+        ),
+      ),
     );
   });
 
@@ -122,8 +140,13 @@ void main() {
         scope: scope,
         query: LogsQuery(expression: '', range: range),
       ),
-      throwsA(isA<MonitoringApiException>()
-          .having((e) => e.code, 'code', 'missing_credentials')),
+      throwsA(
+        isA<MonitoringApiException>().having(
+          (e) => e.code,
+          'code',
+          'missing_credentials',
+        ),
+      ),
     );
     expect(requested, isFalse);
   });

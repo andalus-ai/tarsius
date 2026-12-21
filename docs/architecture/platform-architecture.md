@@ -80,7 +80,7 @@ Keep these concepts distinct:
 - Component: part of a service.
 - Resource: host, container, pod, database, queue or other observed entity.
 
-Current AopScope (organization/application/environment) is a useful UI/query scope, not a complete resource registry or tenant-isolation model. Evolve additively and define tenant/deployment/service/resource representation.
+Current TarsiusScope (organization/application/environment) is a useful UI/query scope, not a complete resource registry or tenant-isolation model. Evolve additively and define tenant/deployment/service/resource representation.
 
 Map OpenTelemetry resource attributes consistently. Use established semantic conventions where applicable and a documented Tarsius namespace for product-specific attributes. Avoid high-cardinality identifiers as metric labels; put request/workflow execution identifiers in trace/log/event attributes.
 

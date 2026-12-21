@@ -48,7 +48,8 @@ class TarsiusGatewayHandler {
     }
 
     final contentType = request.headers['content-type'] ?? '';
-    if (contentType.split(';').first.trim().toLowerCase() != 'application/json') {
+    if (contentType.split(';').first.trim().toLowerCase() !=
+        'application/json') {
       return _error(415, 'unsupported_media_type');
     }
 
@@ -70,14 +71,22 @@ class TarsiusGatewayHandler {
         );
         return _json(200, {
           'elapsedMs': result.elapsed.inMilliseconds,
-          'series': result.series.map((series) => {
-            'name': series.name,
-            'labels': series.labels,
-            'points': series.points.map((point) => {
-              'time': point.time.toUtc().toIso8601String(),
-              'value': point.value,
-            }).toList(growable: false),
-          }).toList(growable: false),
+          'series': result.series
+              .map(
+                (series) => {
+                  'name': series.name,
+                  'labels': series.labels,
+                  'points': series.points
+                      .map(
+                        (point) => {
+                          'time': point.time.toUtc().toIso8601String(),
+                          'value': point.value,
+                        },
+                      )
+                      .toList(growable: false),
+                },
+              )
+              .toList(growable: false),
         });
       }
 
@@ -91,12 +100,16 @@ class TarsiusGatewayHandler {
         );
         return _json(200, {
           'elapsedMs': result.elapsed.inMilliseconds,
-          'entries': result.entries.map((entry) => {
-            'time': entry.time.toUtc().toIso8601String(),
-            'line': entry.line,
-            'level': entry.level.name,
-            'labels': entry.labels,
-          }).toList(growable: false),
+          'entries': result.entries
+              .map(
+                (entry) => {
+                  'time': entry.time.toUtc().toIso8601String(),
+                  'line': entry.line,
+                  'level': entry.level.name,
+                  'labels': entry.labels,
+                },
+              )
+              .toList(growable: false),
         });
       }
 
@@ -109,13 +122,17 @@ class TarsiusGatewayHandler {
       );
       return _json(200, {
         'elapsedMs': result.elapsed.inMilliseconds,
-        'traces': result.traces.map((trace) => {
-          'traceId': trace.traceId,
-          'rootService': trace.rootService,
-          'rootName': trace.rootName,
-          'start': trace.start.toUtc().toIso8601String(),
-          'durationMicros': trace.duration.inMicroseconds,
-        }).toList(growable: false),
+        'traces': result.traces
+            .map(
+              (trace) => {
+                'traceId': trace.traceId,
+                'rootService': trace.rootService,
+                'rootName': trace.rootName,
+                'start': trace.start.toUtc().toIso8601String(),
+                'durationMicros': trace.duration.inMicroseconds,
+              },
+            )
+            .toList(growable: false),
       });
     } on _PayloadTooLarge {
       return _error(413, 'request_too_large');
@@ -162,9 +179,9 @@ class TarsiusGatewayHandler {
     return decoded;
   }
 
-  AopScope _parseScope(Object? value) {
+  TarsiusScope _parseScope(Object? value) {
     if (value is! Map) throw const FormatException('Invalid scope');
-    return AopScope(
+    return TarsiusScope(
       organizationId: _requiredString(value['organizationId'], 256),
       applicationId: _requiredString(value['applicationId'], 256),
       environmentId: _requiredString(value['environmentId'], 128),
@@ -239,22 +256,26 @@ class TarsiusGatewayHandler {
     return value;
   }
 
-  Response _error(int status, String code) => _json(status, {'error': {'code': code}});
+  Response _error(int status, String code) => _json(status, {
+    'error': {'code': code},
+  });
 
   Response _json(int status, Object body) {
     final encoded = jsonEncode(body);
     if (status == 200 && utf8.encode(encoded).length > maxResponseBytes) {
-      return _json(502, {'error': {'code': 'response_too_large'}});
+      return _json(502, {
+        'error': {'code': 'response_too_large'},
+      });
     }
     return Response(
-    status,
-    body: encoded,
-    headers: const {
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-      'x-content-type-options': 'nosniff',
-    },
-  );
+      status,
+      body: encoded,
+      headers: const {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+      },
+    );
   }
 }
 

@@ -11,8 +11,8 @@ providers and refresh lifecycle do not leak into the host application.
 Omit `queryClient` and provide local provider configurations as before:
 
 ```dart
-AopEmbedConfig(
-  scope: const AopScope(
+TarsiusEmbedConfig(
+  scope: const TarsiusScope(
     organizationId: 'org-1',
     applicationId: 'checkout',
     environmentId: 'production',
@@ -26,8 +26,8 @@ AopEmbedConfig(
 Pass a host-authorized implementation of `MonitoringQueryClient`:
 
 ```dart
-AopEmbedConfig(
-  scope: const AopScope(
+TarsiusEmbedConfig(
+  scope: const TarsiusScope(
     organizationId: 'org-1',
     applicationId: 'checkout',
     environmentId: 'production',
@@ -57,14 +57,14 @@ selection; client-side permission checks are not a security boundary.
 ```dart
 SizedBox(
   height: 640,
-  child: AopEmbeddedDashboard(
+  child: TarsiusEmbeddedDashboard(
     config: embedConfig,
     showToolbar: true,
   ),
 )
 ```
 
-Keep the `AopEmbedConfig` instance stable. Replacing it recreates the isolated
+Keep the `TarsiusEmbedConfig` instance stable. Replacing it recreates the isolated
 dashboard state container.
 
 ## Hybrid deployments

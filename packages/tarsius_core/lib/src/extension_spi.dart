@@ -7,7 +7,7 @@ abstract interface class MonitoringExtension {
   String get id;
   String get name;
 
-  /// The application this extension belongs to (matches `AopScope.applicationId`).
+  /// The application this extension belongs to (matches `TarsiusScope.applicationId`).
   String get applicationId;
 
   List<DashboardDefinition> dashboards();

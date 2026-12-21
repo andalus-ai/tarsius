@@ -8,18 +8,18 @@ import 'tarsius_embed_config.dart';
 import 'tarsius_embedded_host.dart';
 
 /// A single panel (e.g. a service-health strip) sized by [PanelDefinition.height].
-class AopEmbeddedPanel extends StatelessWidget {
-  const AopEmbeddedPanel({
+class TarsiusEmbeddedPanel extends StatelessWidget {
+  const TarsiusEmbeddedPanel({
     super.key,
     required this.config,
     required this.panel,
   });
 
-  final AopEmbedConfig config;
+  final TarsiusEmbedConfig config;
   final PanelDefinition panel;
 
   @override
-  Widget build(BuildContext context) => AopEmbeddedHost(
+  Widget build(BuildContext context) => TarsiusEmbeddedHost(
     config: config,
     child: SizedBox(
       height: panel.height,

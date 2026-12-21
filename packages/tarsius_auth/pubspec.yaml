@@ -1,5 +1,5 @@
 name: tarsius_auth
-description: Authentication, role-based access control wiring, audit trail and admin UI for AOP.
+description: Authentication, role-based access control wiring, audit trail and admin UI for TARSIUS.
 version: 0.1.0
 publish_to: none
 environment:

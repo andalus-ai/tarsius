@@ -1,5 +1,5 @@
 name: tarsius_embed
-description: Embedding SDK - drop AOP dashboards and panels into any Flutter application.
+description: Embedding SDK - drop TARSIUS dashboards and panels into any Flutter application.
 version: 0.1.0
 publish_to: none
 environment:

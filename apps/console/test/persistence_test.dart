@@ -13,8 +13,8 @@ void main() {
     secrets = InMemoryKeyValueStore();
   });
 
-  Future<AopPersistence> open() =>
-      AopPersistence.open(store: data, secrets: secrets);
+  Future<TarsiusPersistence> open() =>
+      TarsiusPersistence.open(store: data, secrets: secrets);
 
   const prom = ProviderConfig(
     id: 'prom-1',
@@ -30,7 +30,7 @@ void main() {
       final p = await open();
       await p.saveProviders([prom]);
       expect(data.data['tarsius.providers'], isNot(contains('s3cret')));
-      expect(secrets.data[AopPersistence.tokenKey('prom-1')], 's3cret');
+      expect(secrets.data[TarsiusPersistence.tokenKey('prom-1')], 's3cret');
 
       final reopened = await open();
       expect(reopened.overrides, isNotEmpty);
@@ -84,7 +84,7 @@ void main() {
     final p = await open();
     await p.saveProviders([prom]);
     await p.saveScope(
-      const AopScope(
+      const TarsiusScope(
         organizationId: 'o',
         applicationId: 'a',
         environmentId: 'e',
