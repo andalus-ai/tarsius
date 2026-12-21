@@ -108,6 +108,10 @@ Future<void> main() async {
         demoFeedEnabledProvider.overrideWithValue(demoConfig != null),
         if (demoConfig != null)
           demoSeedConfigProvider.overrideWithValue(demoConfig),
+        if (demoConfig != null)
+          demoFeedIntervalProvider.overrideWithValue(
+            DemoExperienceConfig.fromEnvironment().feedInterval,
+          ),
         panelExploreEnabledProvider.overrideWithValue(true),
       ],
       child: const ConsoleApp(),
