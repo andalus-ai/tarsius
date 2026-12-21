@@ -66,15 +66,7 @@ class DemoExperienceConfig {
   final Duration feedInterval;
 
   static DemoExperienceConfig fromEnvironment() {
-    final scenario = switch (scenarioValue.trim().toLowerCase()) {
-      'balanced' => DemoScenario.balanced,
-      'degraded' => DemoScenario.degraded,
-      'incident' => DemoScenario.incident,
-      _ => throw FormatException(
-          'Unknown AOP_DEMO_SCENARIO "$scenarioValue". '
-          'Expected balanced, degraded or incident.',
-        ),
-    };
+    final scenario = parseScenario(scenarioValue);
     if (historyMinutes <= 0) {
       throw FormatException('AOP_DEMO_HISTORY_MINUTES must be greater than 0.');
     }
@@ -84,6 +76,17 @@ class DemoExperienceConfig {
       history: Duration(minutes: historyMinutes),
     );
   }
+
+  static DemoScenario parseScenario(String value) =>
+      switch (value.trim().toLowerCase()) {
+        'balanced' => DemoScenario.balanced,
+        'degraded' => DemoScenario.degraded,
+        'incident' => DemoScenario.incident,
+        _ => throw FormatException(
+            'Unknown AOP_DEMO_SCENARIO "$value". '
+            'Expected balanced, degraded or incident.',
+          ),
+      };
 
   DemoSeedConfig toSeedConfig() => DemoSeedConfig(
         scenario: scenario,
