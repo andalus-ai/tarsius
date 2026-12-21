@@ -58,16 +58,9 @@ void main() {
       // Parse the same accepted vocabulary without relying on compile-time
       // environment values so this remains deterministic in CI.
       expect(
-        () => parseDemoScenario('chaos'),
+        () => DemoExperienceConfig.parseScenario('chaos'),
         throwsA(isA<FormatException>()),
       );
     });
   });
 }
-
-DemoScenario parseDemoScenario(String value) => switch (value.trim().toLowerCase()) {
-  'balanced' => DemoScenario.balanced,
-  'degraded' => DemoScenario.degraded,
-  'incident' => DemoScenario.incident,
-  _ => throw FormatException('Unknown demo scenario: $value'),
-};
