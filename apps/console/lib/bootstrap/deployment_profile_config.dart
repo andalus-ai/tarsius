@@ -1,4 +1,5 @@
 import 'package:tarsius_core/tarsius_core.dart';
+import 'package:tarsius_providers/tarsius_providers.dart';
 
 /// Resolves the deployment profile independently from Flutter build mode.
 ///
