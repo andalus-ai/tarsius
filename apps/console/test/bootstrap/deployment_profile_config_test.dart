@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tarsius_console/bootstrap/deployment_profile_config.dart';
 import 'package:tarsius_core/tarsius_core.dart';
+import 'package:tarsius_providers/tarsius_providers.dart';
 
 void main() {
   group('DeploymentProfileConfig', () {
@@ -40,6 +41,25 @@ void main() {
       expect(
         DeploymentProfileConfig.parse('production').policy,
         same(DeploymentProfilePolicy.production),
+      );
+    });
+  });
+
+  group('DemoExperienceConfig', () {
+    test('parses scenario names and keeps deterministic defaults', () {
+      const config = DemoExperienceConfig(scenario: DemoScenario.degraded);
+      expect(config.scenario, DemoScenario.degraded);
+      expect(config.randomSeed, 42);
+      expect(config.history, const Duration(hours: 3));
+      expect(config.toSeedConfig().scenario, DemoScenario.degraded);
+    });
+
+    test('rejects unsupported scenario names', () {
+      // Parse the same accepted vocabulary without relying on compile-time
+      // environment values so this remains deterministic in CI.
+      expect(
+        () => DemoExperienceConfig.parseScenario('chaos'),
+        throwsA(isA<FormatException>()),
       );
     });
   });

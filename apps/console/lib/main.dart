@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'features/demo/demo_feed.dart';
 import 'bootstrap/deployment_blocked_app.dart';
 import 'bootstrap/deployment_profile_config.dart';
 import 'extensions/built_in_extensions.dart';
@@ -59,14 +60,31 @@ Future<void> main() async {
     return;
   }
 
+  final DemoSeedConfig? demoConfig;
+  if (profile.profile == DeploymentProfile.demo) {
+    try {
+      demoConfig = DemoExperienceConfig.fromEnvironment().toSeedConfig();
+    } on FormatException catch (error) {
+      runApp(
+        DeploymentBlockedApp(
+          profileName: 'demo',
+          issues: [error.toString()],
+        ),
+      );
+      return;
+    }
+  } else {
+    demoConfig = null;
+  }
+
   final prefs = await SharedPreferencesStore.create();
   final secrets = SecureKeyValueStore();
   final persistence = await AopPersistence.open(store: prefs, secrets: secrets);
   final store = InMemoryEventStore();
 
   // Demo fixtures are never seeded into a production runtime.
-  if (profile.profile == DeploymentProfile.demo) {
-    seedDemoEvents(store);
+  if (demoConfig != null) {
+    seedDemoFixtures(store, config: demoConfig);
   }
 
   final AuthProvider auth = _authOff
@@ -87,6 +105,13 @@ Future<void> main() async {
         auditStoreProvider.overrideWithValue(prefs),
         extensionsProvider.overrideWithValue(builtInExtensions),
         eventStoreProvider.overrideWithValue(store),
+        demoFeedEnabledProvider.overrideWithValue(demoConfig != null),
+        if (demoConfig != null)
+          demoSeedConfigProvider.overrideWithValue(demoConfig),
+        if (demoConfig != null)
+          demoFeedIntervalProvider.overrideWithValue(
+            DemoExperienceConfig.fromEnvironment().feedInterval,
+          ),
         panelExploreEnabledProvider.overrideWithValue(true),
       ],
       child: const ConsoleApp(),
