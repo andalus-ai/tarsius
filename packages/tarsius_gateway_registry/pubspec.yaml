@@ -1,0 +1,15 @@
+name: tarsius_gateway_registry
+description: Storage-neutral tenant resource registry and gateway provider-scope enforcement.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+dependencies:
+  tarsius_core:
+    path: ../tarsius_core
+  tarsius_gateway:
+    path: ../tarsius_gateway
+  tarsius_providers:
+    path: ../tarsius_providers
+dev_dependencies:
+  test: ^1.25.0
