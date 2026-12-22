@@ -59,16 +59,18 @@ void main() {
     expect(store.resources.length, 3);
   });
 
-  test('soft-deleted resources cannot be registered as active duplicates', () async {
+  test('soft-deleted resource IDs cannot be silently reused', () async {
     await registry.registerOrganization('org', actorId: 'admin');
     await registry.setStatus(
       const GatewayResourceKey(organizationId: 'org'),
       GatewayResourceStatus.deleted,
       actorId: 'admin',
     );
-    await registry.registerOrganization('org', actorId: 'admin');
-    expect(store.resources.values.single.status, GatewayResourceStatus.active);
-    expect(store.resources.values.single.revision, 3);
+    await expectLater(
+      registry.registerOrganization('org', actorId: 'admin'),
+      throwsA(isA<GatewayRegistryException>()),
+    );
+    expect(store.resources.values.single.status, GatewayResourceStatus.deleted);
   });
 
   test('provider bindings are exact to an active environment', () async {

@@ -172,7 +172,7 @@ class GatewayResourceRegistry {
       throw const GatewayRegistryException('invalid_resource_key');
     }
     final existing = await _store.findResource(key);
-    if (existing != null && existing.status != GatewayResourceStatus.deleted) {
+    if (existing != null) {
       throw const GatewayRegistryException('resource_already_exists');
     }
     await _store.putResource(
@@ -195,7 +195,14 @@ class GatewayResourceRegistry {
     if (!key.isValid) {
       throw const GatewayRegistryException('invalid_resource_key');
     }
-    await _requireActive(key);
+    final existing = await _store.findResource(key);
+    if (existing == null || existing.revision <= 0) {
+      throw const GatewayRegistryException('resource_not_found_or_inactive');
+    }
+    if (existing.status == GatewayResourceStatus.deleted &&
+        status != GatewayResourceStatus.deleted) {
+      throw const GatewayRegistryException('deleted_resource_is_terminal');
+    }
     await _store.setResourceStatus(key, status, actorId: actorId);
   }
 
