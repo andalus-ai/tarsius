@@ -105,7 +105,9 @@ abstract final class BuiltInRoles {
   }
 }
 
-/// Grants a role within a scope; a null field is a wildcard.
+/// Grants a role within the organization → application → environment scope.
+/// Null descendant fields are wildcards only beneath a valid parent; all-null
+/// assignments are global.
 class RoleAssignment {
   const RoleAssignment({
     required this.roleId,
