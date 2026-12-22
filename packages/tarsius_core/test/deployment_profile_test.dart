@@ -3,7 +3,8 @@ import 'package:test/test.dart';
 
 void main() {
   group('DeploymentProfilePolicy', () {
-    test('demo accepts local auth, local persistence and simulated telemetry', () {
+    test('demo accepts local auth, local persistence and simulated telemetry',
+        () {
       const capabilities = DeploymentCapabilities(
         authentication: AuthenticationMode.local,
         persistence: PersistenceMode.local,
@@ -40,7 +41,8 @@ void main() {
         auditExportEnabled: true,
       );
 
-      expect(DeploymentProfilePolicy.production.validate(capabilities), isEmpty);
+      expect(
+          DeploymentProfilePolicy.production.validate(capabilities), isEmpty);
     });
 
     test('production reports every missing security requirement', () {

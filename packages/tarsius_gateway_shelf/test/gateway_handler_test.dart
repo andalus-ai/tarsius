@@ -17,33 +17,33 @@ class _Authenticator implements GatewayAuthenticator {
   @override
   Future<Principal?> authenticate(String bearerToken) async =>
       bearerToken == 'good'
-      ? Principal(
-          id: 'operator',
-          displayName: 'Operator',
-          assignments: const [
-            RoleAssignment(
-              roleId: 'viewer',
-              organizationId: 'org-a',
-              applicationId: 'app-a',
-              environmentId: 'prod',
-            ),
-          ],
-        )
-      : null;
+          ? Principal(
+              id: 'operator',
+              displayName: 'Operator',
+              assignments: const [
+                RoleAssignment(
+                  roleId: 'viewer',
+                  organizationId: 'org-a',
+                  applicationId: 'app-a',
+                  environmentId: 'prod',
+                ),
+              ],
+            )
+          : null;
 }
 
 class _Metrics implements MetricsProvider {
   @override
   Future<MetricsResult> queryMetrics(MetricsQuery query) async => MetricsResult(
-    elapsed: const Duration(milliseconds: 7),
-    series: [
-      Series(
-        name: 'up',
-        labels: const {'job': 'api'},
-        points: [DataPoint(DateTime.utc(2026, 12, 20, 12), 1)],
-      ),
-    ],
-  );
+        elapsed: const Duration(milliseconds: 7),
+        series: [
+          Series(
+            name: 'up',
+            labels: const {'job': 'api'},
+            points: [DataPoint(DateTime.utc(2026, 12, 20, 12), 1)],
+          ),
+        ],
+      );
 }
 
 class _Resolver implements ScopedProviderResolver {
@@ -52,7 +52,8 @@ class _Resolver implements ScopedProviderResolver {
   Future<MetricsProvider> metrics(
     TarsiusScope scope,
     String? providerId,
-  ) async => _metrics;
+  ) async =>
+      _metrics;
   @override
   Future<LogsProvider> logs(TarsiusScope scope, String? providerId) =>
       throw UnimplementedError();
@@ -72,27 +73,27 @@ Request _request({
   String? authorization = 'Bearer good',
   Object? body,
   String contentType = 'application/json',
-}) => Request(
-  method,
-  Uri.parse('http://localhost$path'),
-  headers: {
-    if (authorization != null) 'authorization': authorization,
-    'content-type': contentType,
-  },
-  body:
-      body ??
-      jsonEncode({
-        'scope': scope.toJson(),
-        'query': {
-          'expression': 'up',
-          'range': {
-            'from': '2026-12-20T11:50:00Z',
-            'to': '2026-12-20T12:00:00Z',
-          },
-          'stepSeconds': 15,
-        },
-      }),
-);
+}) =>
+    Request(
+      method,
+      Uri.parse('http://localhost$path'),
+      headers: {
+        if (authorization != null) 'authorization': authorization,
+        'content-type': contentType,
+      },
+      body: body ??
+          jsonEncode({
+            'scope': scope.toJson(),
+            'query': {
+              'expression': 'up',
+              'range': {
+                'from': '2026-12-20T11:50:00Z',
+                'to': '2026-12-20T12:00:00Z',
+              },
+              'stepSeconds': 15,
+            },
+          }),
+    );
 
 void main() {
   late TarsiusGatewayHandler handler;

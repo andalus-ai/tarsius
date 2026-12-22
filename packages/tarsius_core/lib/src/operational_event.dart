@@ -53,7 +53,8 @@ class OperationalEvent {
       occurredAt: DateTime.parse(j['occurredAt'] as String),
       subjectType: subject?['type'] as String?,
       subjectId: subject?['id'] as String?,
-      attributes: Map<String, Object?>.from((j['attributes'] as Map?) ?? const {}),
+      attributes:
+          Map<String, Object?>.from((j['attributes'] as Map?) ?? const {}),
     );
   }
 }

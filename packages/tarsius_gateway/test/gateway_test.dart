@@ -60,17 +60,17 @@ class FakeAudit implements GatewayAuditSink {
 }
 
 Principal principalFor(TarsiusScope allowedScope) => Principal(
-  id: 'user-1',
-  displayName: 'Test User',
-  assignments: [
-    RoleAssignment(
-      roleId: 'viewer',
-      organizationId: allowedScope.organizationId,
-      applicationId: allowedScope.applicationId,
-      environmentId: allowedScope.environmentId,
-    ),
-  ],
-);
+      id: 'user-1',
+      displayName: 'Test User',
+      assignments: [
+        RoleAssignment(
+          roleId: 'viewer',
+          organizationId: allowedScope.organizationId,
+          applicationId: allowedScope.applicationId,
+          environmentId: allowedScope.environmentId,
+        ),
+      ],
+    );
 
 void main() {
   late FakeResolver resolver;

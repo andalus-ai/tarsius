@@ -257,8 +257,8 @@ class TarsiusGatewayHandler {
   }
 
   Response _error(int status, String code) => _json(status, {
-    'error': {'code': code},
-  });
+        'error': {'code': code},
+      });
 
   Response _json(int status, Object body) {
     final encoded = jsonEncode(body);

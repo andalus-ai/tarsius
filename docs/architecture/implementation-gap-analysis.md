@@ -105,6 +105,22 @@ validated.
 
 The gateway package is included in the query-client GitHub Actions workflow with focused authorization, validation, routing, audit, and concurrency tests. Workflow inclusion is not proof of a passing run; verify the run before treating the package as validated.
 
+CI run evidence (GitHub Actions history inspected 2026-12-21, 72 runs): 18 failed and 54 never left
+`queued`; no run had succeeded. The failures were reproducible:
+
+- `flutter pub get` failed for `tarsius_dashboard`, `tarsius_embed` and both Alhambra jobs. Those roots depend
+  on `tarsius_ui`, which consumes `tenun` / `tenun_core` from git, while `tenun` requires a hosted `tenun_core`.
+  Pub only permits that override at the resolution root, and only `apps/console` declared it. Every package that
+  depends on `tarsius_ui` now carries the same override block.
+- `dart format --set-exit-if-changed` failed in `tarsius_core` (and would have in `tarsius_dashboard` and the
+  gateway / HTTP-client packages): 18 files had formatter drift. They are reformatted with their package's
+  language version; the changes are line wrapping only.
+
+Still open: the 54 queued runs suggest Actions capacity or runner configuration needs attention (not visible
+from the repository); `tenun` is pinned to `ref: main`, so builds are not reproducible; the cleaner long-term fix
+is for `tenun` to declare `tenun_core` with the same git source, which removes the need for overrides; analyze and
+test jobs have still not been observed passing.
+
 ### N. Console UX — implemented, tests written but not executed in the authoring environment
 Implemented: dashboard-wide time range, panel menu (full screen, explore hand-off, copy query), stat trend
 caption, refresh timestamp, labelled scope selectors, responsive navigation with alert badge, empty-dashboard
@@ -114,12 +130,6 @@ Remaining: no golden or device-level visual tests; accessibility semantics exist
 gauges and status badges still need labels and keyboard traversal review); the dashboard time range and
 explorer state are session-only; theme preference is per device, not per user; the panel menu's Explore action
 is console-only by design and is not available to embeds.
-
-Related finding (unsafe/inconsistent, pre-existing): every package still contains the `flutter create`
-placeholder test that calls a non-existent `Calculator`, so those test files do not compile. This change
-replaces the placeholders in `tarsius_ui` and `tarsius_dashboard` only; the others (`tarsius_core`,
-`tarsius_providers`, `tarsius_alerting`, `tarsius_alerts`, `tarsius_auth`, `tarsius_editor`,
-`tarsius_embed`, `tarsius_persistence`) should be replaced in a separate change.
 
 ## 3. Prioritized work
 
