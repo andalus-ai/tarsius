@@ -8,6 +8,8 @@ on:
       - 'packages/tarsius_gateway/**'
       - 'packages/tarsius_gateway_oauth/**'
       - 'packages/tarsius_gateway_oidc/**'
+      - 'packages/tarsius_gateway_directory/**'
+      - 'packages/tarsius_gateway_registry/**'
       - 'packages/tarsius_gateway_shelf/**'
       - 'packages/tarsius_http_client/**'
       - '.github/workflows/tarsius-gateway-http.yml'
@@ -44,6 +46,16 @@ jobs:
           dart test
       - name: Test OIDC JWKS authenticator
         working-directory: packages/tarsius_gateway_oidc
+        run: |
+          dart pub get
+          dart test
+      - name: Test persistent principal directory
+        working-directory: packages/tarsius_gateway_directory
+        run: |
+          dart pub get
+          dart test
+      - name: Test tenant resource registry
+        working-directory: packages/tarsius_gateway_registry
         run: |
           dart pub get
           dart test
