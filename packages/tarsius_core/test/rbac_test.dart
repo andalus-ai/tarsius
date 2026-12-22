@@ -126,8 +126,9 @@ void main() {
     );
   });
 
-
-  test('application grants are organization-bound even when IDs are reused', () {
+  test(
+    'application grants are organization-bound even when IDs are reused',
+    () {
     final c = checker([
       const RoleAssignment(
         roleId: 'developer',
@@ -149,7 +150,8 @@ void main() {
       ),
       isFalse,
     );
-  });
+    },
+  );
 
   test('application or environment grants without parent scope fail closed', () {
     final appOnly = checker([
