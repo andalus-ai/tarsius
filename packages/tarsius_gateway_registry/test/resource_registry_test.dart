@@ -1,0 +1,106 @@
+import 'package:test/test.dart';
+import 'package:tarsius_core/tarsius_core.dart';
+import 'package:tarsius_gateway_registry/tarsius_gateway_registry.dart';
+
+class MemoryResourceStore implements GatewayResourceStore {
+  final resources = <GatewayResourceKey, GatewayResourceRecord>{};
+  final bindings = <String, GatewayProviderBinding>{};
+
+  String _bindingKey(GatewayResourceKey key, String provider) =>
+      '${key.organizationId}|${key.applicationId}|${key.environmentId}|$provider';
+
+  @override
+  Future<GatewayResourceRecord?> findResource(GatewayResourceKey key) async =>
+      resources[key];
+
+  @override
+  Future<void> putResource(GatewayResourceRecord record,
+      {required String actorId}) async {
+    resources[record.key] = record;
+  }
+
+  @override
+  Future<void> setResourceStatus(GatewayResourceKey key,
+      GatewayResourceStatus status, {required String actorId}) async {
+    final old = resources[key]!;
+    resources[key] = GatewayResourceRecord(
+      key: key, kind: old.kind, status: status, revision: old.revision + 1);
+  }
+
+  @override
+  Future<GatewayProviderBinding?> findProviderBinding(
+      GatewayResourceKey resource, String providerId) async =>
+      bindings[_bindingKey(resource, providerId)];
+
+  @override
+  Future<void> putProviderBinding(GatewayProviderBinding binding,
+      {required String actorId}) async {
+    bindings[_bindingKey(binding.resource, binding.providerId)] = binding;
+  }
+}
+
+void main() {
+  late MemoryResourceStore store;
+  late GatewayResourceRegistry registry;
+
+  setUp(() {
+    store = MemoryResourceStore();
+    registry = GatewayResourceRegistry(store: store);
+  });
+
+  test('requires parents before registering descendants', () async {
+    await expectLater(
+      registry.registerApplication('org', 'app', actorId: 'admin'),
+      throwsA(isA<GatewayRegistryException>()),
+    );
+    await registry.registerOrganization('org', actorId: 'admin');
+    await registry.registerApplication('org', 'app', actorId: 'admin');
+    await registry.registerEnvironment('org', 'app', 'prod', actorId: 'admin');
+    expect(store.resources.length, 3);
+  });
+
+  test('soft-deleted resources cannot be registered as active duplicates', () async {
+    await registry.registerOrganization('org', actorId: 'admin');
+    await registry.setStatus(
+      const GatewayResourceKey(organizationId: 'org'),
+      GatewayResourceStatus.deleted,
+      actorId: 'admin',
+    );
+    await registry.registerOrganization('org', actorId: 'admin');
+    expect(store.resources.values.single.status, GatewayResourceStatus.active);
+    expect(store.resources.values.single.revision, 3);
+  });
+
+  test('provider bindings are exact to an active environment', () async {
+    await registry.registerOrganization('org', actorId: 'admin');
+    await registry.registerApplication('org', 'app', actorId: 'admin');
+    await registry.registerEnvironment('org', 'app', 'prod', actorId: 'admin');
+    const key = GatewayResourceKey(
+      organizationId: 'org', applicationId: 'app', environmentId: 'prod');
+    await registry.registerProvider(key, 'prometheus', actorId: 'admin');
+    final scope = TarsiusScope(
+      organizationId: 'org', applicationId: 'app', environmentId: 'prod');
+    await registry.validateProvider(scope, 'prometheus');
+    await expectLater(
+      registry.validateProvider(scope, 'loki'),
+      throwsA(isA<GatewayRegistryException>()),
+    );
+  });
+
+  test('disabled ancestor invalidates descendant scope', () async {
+    await registry.registerOrganization('org', actorId: 'admin');
+    await registry.registerApplication('org', 'app', actorId: 'admin');
+    await registry.registerEnvironment('org', 'app', 'prod', actorId: 'admin');
+    await registry.setStatus(
+      const GatewayResourceKey(organizationId: 'org'),
+      GatewayResourceStatus.disabled,
+      actorId: 'admin',
+    );
+    final scope = TarsiusScope(
+      organizationId: 'org', applicationId: 'app', environmentId: 'prod');
+    await expectLater(
+      registry.validateScope(scope),
+      throwsA(isA<GatewayRegistryException>()),
+    );
+  });
+}
