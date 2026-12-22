@@ -159,6 +159,22 @@ exceptions. The host owns token refresh/storage. The package's
 
 The client routes and envelopes are implemented by the optional `packages/tarsius_gateway_shelf` adapter. It maps the JSON envelope to the framework-neutral application service, bounds request bodies, validates field types and lengths, serializes normalized results, and maps failures to safe public error codes. The application service enforces trusted-principal RBAC checks, scope shape and query bounds, scoped provider resolution, per-principal in-process concurrency limits, upstream timeouts, and redacted audit records. The optional `packages/tarsius_gateway_oauth` adapter implements `GatewayAuthenticator` using OAuth 2.0 RFC 7662 token introspection. The optional `packages/tarsius_gateway_oidc` adapter performs OIDC discovery, local JWT signature verification against a bounded/cached JWKS, and unknown-`kid` refresh for key rotation. Both resolve issuer + subject through the shared `GatewayPrincipalDirectory` SPI and leave role grants Tarsius-owned; token role claims are never copied into a principal. These adapters close the basic HTTP and common token-verification integration gaps but do not by themselves make a production-secure deployable gateway.
 
+## Principal directory contract (G5)
+
+The shared `GatewayPrincipalDirectory` SPI maps a verified issuer + subject
+pair to a Tarsius-owned principal. Production host implementations must follow
+[Gateway Principal Directory Contract](gateway-principal-directory-contract.md).
+In particular, they must enforce exact issuer/subject links, active-account
+checks, current Tarsius-owned hierarchical role assignments, and bounded,
+documented revocation propagation. Unknown, disabled, unlinked, or unavailable
+directory state fails closed. Token role/group/tenant claims never become
+Tarsius grants.
+
+The SPI is intentionally storage-neutral. A durable adapter, schema/migration,
+administrative link lifecycle, audit/outbox integration, and multi-instance
+revocation behavior remain host responsibilities until implemented and tested.
+Do not describe the SPI or this specification as a production directory.
+
 ## Explicit non-goals
 
 This boundary does not define:
