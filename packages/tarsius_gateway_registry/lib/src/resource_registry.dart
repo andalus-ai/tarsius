@@ -199,6 +199,10 @@ class GatewayResourceRegistry {
     if (existing == null || existing.revision <= 0) {
       throw const GatewayRegistryException('resource_not_found_or_inactive');
     }
+    if (existing.status == GatewayResourceStatus.deleted &&
+        status != GatewayResourceStatus.deleted) {
+      throw const GatewayRegistryException('deleted_resource_is_terminal');
+    }
     await _store.setResourceStatus(key, status, actorId: actorId);
   }
 
