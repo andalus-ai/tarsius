@@ -1,8 +1,12 @@
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:test/test.dart';
 
-TarsiusScope scope(String app, String env) => TarsiusScope(
-    organizationId: 'default', applicationId: app, environmentId: env);
+TarsiusScope scope(String app, String env, {String organization = 'default'}) =>
+    TarsiusScope(
+      organizationId: organization,
+      applicationId: app,
+      environmentId: env,
+    );
 
 PolicyAccessChecker checker(List<RoleAssignment> a) =>
     PolicyAccessChecker(Principal(id: 'u', displayName: 'U', assignments: a));
@@ -12,6 +16,7 @@ void main() {
     final c = checker([
       const RoleAssignment(
         roleId: 'ops',
+        organizationId: 'default',
         applicationId: 'gamelan',
         environmentId: 'production',
       ),
@@ -40,7 +45,11 @@ void main() {
 
   test('wildcard environment covers every environment of the application', () {
     final c = checker([
-      const RoleAssignment(roleId: 'developer', applicationId: 'syirkah'),
+      const RoleAssignment(
+        roleId: 'developer',
+        organizationId: 'default',
+        applicationId: 'syirkah',
+      ),
     ]);
     for (final env in ['development', 'staging', 'production']) {
       expect(
@@ -56,7 +65,11 @@ void main() {
 
   test('global permissions need an unscoped assignment', () {
     final scoped = checker([
-      const RoleAssignment(roleId: 'admin', applicationId: 'gamelan'),
+      const RoleAssignment(
+        roleId: 'admin',
+        organizationId: 'default',
+        applicationId: 'gamelan',
+      ),
     ]);
     expect(scoped.can(Permission.usersManage), isFalse);
     expect(
@@ -92,7 +105,11 @@ void main() {
   test('multiple assignments combine and unknown roles grant nothing', () {
     final c = checker([
       const RoleAssignment(roleId: 'viewer'),
-      const RoleAssignment(roleId: 'ops', applicationId: 'gamelan'),
+      const RoleAssignment(
+        roleId: 'ops',
+        organizationId: 'default',
+        applicationId: 'gamelan',
+      ),
       const RoleAssignment(roleId: 'does-not-exist'),
     ]);
     expect(
@@ -106,6 +123,81 @@ void main() {
     expect(
       c.can(Permission.alertsRead, scope: scope('syirkah', 'staging')),
       isTrue,
+    );
+  });
+
+
+  test('application grants are organization-bound even when IDs are reused', () {
+    final c = checker([
+      const RoleAssignment(
+        roleId: 'developer',
+        organizationId: 'org-a',
+        applicationId: 'shared-app-id',
+      ),
+    ]);
+    expect(
+      c.can(
+        Permission.dashboardsWrite,
+        scope('shared-app-id', 'prod', organization: 'org-a'),
+      ),
+      isTrue,
+    );
+    expect(
+      c.can(
+        Permission.dashboardsWrite,
+        scope('shared-app-id', 'prod', organization: 'org-b'),
+      ),
+      isFalse,
+    );
+  });
+
+  test('application or environment grants without parent scope fail closed', () {
+    final appOnly = checker([
+      const RoleAssignment(roleId: 'developer', applicationId: 'shared-app-id'),
+    ]);
+    final envOnly = checker([
+      const RoleAssignment(roleId: 'developer', environmentId: 'prod'),
+    ]);
+    expect(
+      appOnly.can(
+        Permission.dashboardsWrite,
+        scope('shared-app-id', 'prod', organization: 'org-a'),
+      ),
+      isFalse,
+    );
+    expect(
+      envOnly.can(
+        Permission.dashboardsWrite,
+        scope('app-a', 'prod', organization: 'org-a'),
+      ),
+      isFalse,
+    );
+    expect(
+      appOnly.canAnywhere(
+        Permission.dashboardsWrite,
+        applicationId: 'shared-app-id',
+      ),
+      isFalse,
+    );
+  });
+
+  test('organization-wide grants remain bounded to their organization', () {
+    final c = checker([
+      const RoleAssignment(roleId: 'viewer', organizationId: 'org-a'),
+    ]);
+    expect(
+      c.can(
+        Permission.metricsQuery,
+        scope('any-app', 'prod', organization: 'org-a'),
+      ),
+      isTrue,
+    );
+    expect(
+      c.can(
+        Permission.metricsQuery,
+        scope('any-app', 'prod', organization: 'org-b'),
+      ),
+      isFalse,
     );
   });
 
@@ -126,7 +218,11 @@ void main() {
       id: 'u1',
       displayName: 'Ada',
       assignments: const [
-        RoleAssignment(roleId: 'ops', applicationId: 'gamelan'),
+        RoleAssignment(
+          roleId: 'ops',
+          organizationId: 'default',
+          applicationId: 'gamelan',
+        ),
       ],
     );
     final back = Principal.fromJson(p.toJson());
