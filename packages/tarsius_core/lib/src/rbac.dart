@@ -122,7 +122,18 @@ class RoleAssignment {
   bool get isGlobal =>
       organizationId == null && applicationId == null && environmentId == null;
 
+  /// Lower-level grants must be anchored to their parent in the scope tree.
+  /// An application or environment ID without an organization is ambiguous
+  /// across tenants and therefore invalid. An environment also requires an
+  /// application. Invalid legacy assignments are retained for migration
+  /// visibility but never authorize access.
+  bool get hasValidScopeHierarchy =>
+      (organizationId != null ||
+          (applicationId == null && environmentId == null)) &&
+      (applicationId != null || environmentId == null);
+
   bool matches(TarsiusScope s) =>
+      hasValidScopeHierarchy &&
       (organizationId == null || organizationId == s.organizationId) &&
       (applicationId == null || applicationId == s.applicationId) &&
       (environmentId == null || environmentId == s.environmentId);
@@ -255,9 +266,10 @@ class PolicyAccessChecker implements AccessChecker {
     return _any(
       permission,
       (a) =>
-          applicationId == null ||
-          a.applicationId == null ||
-          a.applicationId == applicationId,
+          a.hasValidScopeHierarchy &&
+          (applicationId == null ||
+              a.applicationId == null ||
+              a.applicationId == applicationId),
     );
   }
 }
