@@ -153,8 +153,9 @@ void main() {
   );
 
 
-  test('same application and environment IDs in another organization are denied',
-      () async {
+  test(
+    'same application and environment IDs in another organization are denied',
+    () async {
     const otherOrganization = TarsiusScope(
       organizationId: 'org-b',
       applicationId: 'app-a',
@@ -176,7 +177,8 @@ void main() {
     );
     expect(resolver.resolutions, 0);
     expect(audit.records.single.reasonCode, 'forbidden');
-  });
+    },
+  );
 
   test('routes authorized metrics query and audits success', () async {
     final result = await gateway.queryMetrics(
