@@ -152,6 +152,32 @@ void main() {
     },
   );
 
+
+  test('same application and environment IDs in another organization are denied',
+      () async {
+    const otherOrganization = TarsiusScope(
+      organizationId: 'org-b',
+      applicationId: 'app-a',
+      environmentId: 'prod',
+    );
+    await expectLater(
+      gateway.queryMetrics(
+        bearerToken: 'valid',
+        scope: otherOrganization,
+        query: MetricsQuery(
+          expression: 'up',
+          range: queryRange,
+          step: const Duration(seconds: 15),
+        ),
+      ),
+      throwsA(
+        isA<GatewayException>().having((e) => e.statusCode, 'status', 403),
+      ),
+    );
+    expect(resolver.resolutions, 0);
+    expect(audit.records.single.reasonCode, 'forbidden');
+  });
+
   test('routes authorized metrics query and audits success', () async {
     final result = await gateway.queryMetrics(
       bearerToken: 'valid',
