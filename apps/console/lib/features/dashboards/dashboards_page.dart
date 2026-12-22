@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'dashboard_dialogs.dart';
 import 'empty_dashboard.dart';
+import 'dashboard_preset_dialog.dart';
 
 class DashboardsPage extends ConsumerWidget {
   const DashboardsPage({super.key});
@@ -15,16 +16,22 @@ class DashboardsPage extends ConsumerWidget {
     final dashboards = ref.watch(dashboardsProvider);
     final active = ref.watch(activeDashboardProvider);
     if (active == null) {
-      return const Column(
+      return Column(
         children: [
           Padding(
-            padding: EdgeInsets.all(12),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: DashboardEditToolbar(),
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                const Expanded(child: DashboardEditToolbar()),
+                FilledButton.icon(
+                  icon: const Icon(Icons.dashboard_customize_outlined),
+                  label: const Text('Browse templates'),
+                  onPressed: () => showDashboardPresetDialog(context, ref),
+                ),
+              ],
             ),
           ),
-          Expanded(
+          const Expanded(
             child: EmptyView(message: 'No dashboards for this application'),
           ),
         ],
@@ -58,6 +65,11 @@ class DashboardsPage extends ConsumerWidget {
                     ],
                   ),
                 ),
+              ),
+              IconButton(
+                tooltip: 'Browse dashboard templates',
+                icon: const Icon(Icons.dashboard_customize_outlined),
+                onPressed: () => showDashboardPresetDialog(context, ref),
               ),
               IconButton(
                 tooltip: 'Export JSON',
