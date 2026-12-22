@@ -130,19 +130,19 @@ void main() {
     'application grants are organization-bound even when IDs are reused',
     () {
       final c = checker([
-      const RoleAssignment(
-        roleId: 'developer',
-        organizationId: 'org-a',
-        applicationId: 'shared-app-id',
-      ),
-    ]);
-    expect(
-      c.can(
-        Permission.dashboardsWrite,
-        scope('shared-app-id', 'prod', organization: 'org-a'),
-      ),
-          isTrue,
-        );
+        const RoleAssignment(
+          roleId: 'developer',
+          organizationId: 'org-a',
+          applicationId: 'shared-app-id',
+        ),
+      ]);
+      expect(
+        c.can(
+          Permission.dashboardsWrite,
+          scope('shared-app-id', 'prod', organization: 'org-a'),
+        ),
+        isTrue,
+      );
       expect(
         c.can(
           Permission.dashboardsWrite,
@@ -153,7 +153,8 @@ void main() {
     },
   );
 
-  test('application or environment grants without parent scope fail closed', () {
+  test('application or environment grants without parent scope fail closed',
+      () {
     final appOnly = checker([
       const RoleAssignment(roleId: 'developer', applicationId: 'shared-app-id'),
     ]);
