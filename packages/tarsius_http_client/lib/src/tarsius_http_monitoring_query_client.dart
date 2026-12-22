@@ -65,12 +65,16 @@ class TarsiusHttpMonitoringQueryClient implements MonitoringQueryClient {
     final basePath = _baseUri.path.endsWith('/')
         ? _baseUri.path.substring(0, _baseUri.path.length - 1)
         : _baseUri.path;
-    return _baseUri.replace(path: '$basePath$path', query: null, fragment: null);
+    return _baseUri.replace(
+      path: '$basePath$path',
+      query: null,
+      fragment: null,
+    );
   }
 
   Future<Map<String, dynamic>> _post(
     String path,
-    AopScope scope,
+    TarsiusScope scope,
     Map<String, Object?> query,
     String? providerId,
   ) async {
@@ -107,9 +111,15 @@ class TarsiusHttpMonitoringQueryClient implements MonitoringQueryClient {
           )
           .timeout(timeout);
     } on TimeoutException {
-      throw const MonitoringApiException(code: 'request_timeout', retryable: true);
+      throw const MonitoringApiException(
+        code: 'request_timeout',
+        retryable: true,
+      );
     } on http.ClientException {
-      throw const MonitoringApiException(code: 'transport_failure', retryable: true);
+      throw const MonitoringApiException(
+        code: 'transport_failure',
+        retryable: true,
+      );
     }
 
     if (response.bodyBytes.length > maxResponseBytes) {
@@ -150,28 +160,42 @@ class TarsiusHttpMonitoringQueryClient implements MonitoringQueryClient {
 
   @override
   Future<MetricsResult> queryMetrics({
-    required AopScope scope,
+    required TarsiusScope scope,
     required MetricsQuery query,
     String? providerId,
   }) async {
-    final json = await _post(_metricsPath, scope, {
-      'expression': query.expression,
-      'range': _range(query.range),
-      'stepSeconds': query.step.inSeconds,
-    }, providerId);
+    final json = await _post(
+        _metricsPath,
+        scope,
+        {
+          'expression': query.expression,
+          'range': _range(query.range),
+          'stepSeconds': query.step.inSeconds,
+        },
+        providerId);
     final rows = json['series'];
-    if (rows is! List) throw const MonitoringApiException(code: 'invalid_response');
+    if (rows is! List)
+      throw const MonitoringApiException(code: 'invalid_response');
     try {
       return MetricsResult(
-        elapsed: Duration(milliseconds: (json['elapsedMs'] as num?)?.toInt() ?? 0),
+        elapsed: Duration(
+          milliseconds: (json['elapsedMs'] as num?)?.toInt() ?? 0,
+        ),
         series: rows.map((row) {
           final item = row as Map<String, dynamic>;
           final labels = _stringMap(item['labels']);
           final points = (item['points'] as List).map((point) {
             final p = point as Map<String, dynamic>;
-            return DataPoint(DateTime.parse(p['time'] as String), (p['value'] as num).toDouble());
+            return DataPoint(
+              DateTime.parse(p['time'] as String),
+              (p['value'] as num).toDouble(),
+            );
           }).toList(growable: false);
-          return Series(name: item['name'] as String, labels: labels, points: points);
+          return Series(
+            name: item['name'] as String,
+            labels: labels,
+            points: points,
+          );
         }).toList(growable: false),
       );
     } on Object {
@@ -181,20 +205,27 @@ class TarsiusHttpMonitoringQueryClient implements MonitoringQueryClient {
 
   @override
   Future<LogsResult> queryLogs({
-    required AopScope scope,
+    required TarsiusScope scope,
     required LogsQuery query,
     String? providerId,
   }) async {
-    final json = await _post(_logsPath, scope, {
-      'expression': query.expression,
-      'range': _range(query.range),
-      'limit': query.limit,
-    }, providerId);
+    final json = await _post(
+        _logsPath,
+        scope,
+        {
+          'expression': query.expression,
+          'range': _range(query.range),
+          'limit': query.limit,
+        },
+        providerId);
     final rows = json['entries'];
-    if (rows is! List) throw const MonitoringApiException(code: 'invalid_response');
+    if (rows is! List)
+      throw const MonitoringApiException(code: 'invalid_response');
     try {
       return LogsResult(
-        elapsed: Duration(milliseconds: (json['elapsedMs'] as num?)?.toInt() ?? 0),
+        elapsed: Duration(
+          milliseconds: (json['elapsedMs'] as num?)?.toInt() ?? 0,
+        ),
         entries: rows.map((row) {
           final item = row as Map<String, dynamic>;
           return LogEntry(
@@ -212,20 +243,27 @@ class TarsiusHttpMonitoringQueryClient implements MonitoringQueryClient {
 
   @override
   Future<TracesResult> queryTraces({
-    required AopScope scope,
+    required TarsiusScope scope,
     required TracesQuery query,
     String? providerId,
   }) async {
-    final json = await _post(_tracesPath, scope, {
-      'service': query.service,
-      'range': _range(query.range),
-      'limit': query.limit,
-    }, providerId);
+    final json = await _post(
+        _tracesPath,
+        scope,
+        {
+          'service': query.service,
+          'range': _range(query.range),
+          'limit': query.limit,
+        },
+        providerId);
     final rows = json['traces'];
-    if (rows is! List) throw const MonitoringApiException(code: 'invalid_response');
+    if (rows is! List)
+      throw const MonitoringApiException(code: 'invalid_response');
     try {
       return TracesResult(
-        elapsed: Duration(milliseconds: (json['elapsedMs'] as num?)?.toInt() ?? 0),
+        elapsed: Duration(
+          milliseconds: (json['elapsedMs'] as num?)?.toInt() ?? 0,
+        ),
         traces: rows.map((row) {
           final item = row as Map<String, dynamic>;
           return TraceSummary(
@@ -233,7 +271,9 @@ class TarsiusHttpMonitoringQueryClient implements MonitoringQueryClient {
             rootService: item['rootService'] as String,
             rootName: item['rootName'] as String,
             start: DateTime.parse(item['start'] as String),
-            duration: Duration(microseconds: (item['durationMicros'] as num).toInt()),
+            duration: Duration(
+              microseconds: (item['durationMicros'] as num).toInt(),
+            ),
           );
         }).toList(growable: false),
       );

@@ -2,14 +2,14 @@ import 'package:tarsius_core/tarsius_core.dart';
 import 'package:test/test.dart';
 
 DashboardDefinition board() => DashboardDefinition(
-  id: 'd',
-  name: 'D',
-  panels: [
-    defaultPanelFor(PanelType.stat, id: 'a'),
-    defaultPanelFor(PanelType.gauge, id: 'b'),
-    defaultPanelFor(PanelType.timeSeries, id: 'c'),
-  ],
-);
+      id: 'd',
+      name: 'D',
+      panels: [
+        defaultPanelFor(PanelType.stat, id: 'a'),
+        defaultPanelFor(PanelType.gauge, id: 'b'),
+        defaultPanelFor(PanelType.timeSeries, id: 'c'),
+      ],
+    );
 
 List<String> ids(DashboardDefinition d) => d.panels.map((p) => p.id).toList();
 

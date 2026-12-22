@@ -1,7 +1,7 @@
 /// Identifies what is being observed: organization → application → environment.
 /// Every dashboard, query and KPI is evaluated inside one scope.
-class AopScope {
-  const AopScope({
+class TarsiusScope {
+  const TarsiusScope({
     required this.organizationId,
     required this.applicationId,
     required this.environmentId,
@@ -11,12 +11,12 @@ class AopScope {
   final String applicationId;
   final String environmentId;
 
-  AopScope copyWith({
+  TarsiusScope copyWith({
     String? organizationId,
     String? applicationId,
     String? environmentId,
   }) =>
-      AopScope(
+      TarsiusScope(
         organizationId: organizationId ?? this.organizationId,
         applicationId: applicationId ?? this.applicationId,
         environmentId: environmentId ?? this.environmentId,
@@ -28,7 +28,7 @@ class AopScope {
         'environmentId': environmentId,
       };
 
-  factory AopScope.fromJson(Map<String, dynamic> json) => AopScope(
+  factory TarsiusScope.fromJson(Map<String, dynamic> json) => TarsiusScope(
         organizationId: json['organizationId'] as String,
         applicationId: json['applicationId'] as String,
         environmentId: json['environmentId'] as String,
@@ -36,7 +36,7 @@ class AopScope {
 
   @override
   bool operator ==(Object other) =>
-      other is AopScope &&
+      other is TarsiusScope &&
       other.organizationId == organizationId &&
       other.applicationId == applicationId &&
       other.environmentId == environmentId;

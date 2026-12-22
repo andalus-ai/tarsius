@@ -10,7 +10,7 @@ class PanelFrame extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => AopCard(
+  Widget build(BuildContext context) => TarsiusCard(
     title: panel.title,
     trailing: PanelMenu(panel: panel),
     child: child,

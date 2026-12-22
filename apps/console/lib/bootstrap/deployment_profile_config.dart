@@ -4,20 +4,19 @@ import 'package:tarsius_providers/tarsius_providers.dart';
 /// Resolves the deployment profile independently from Flutter build mode.
 ///
 /// Select explicitly with:
-/// `--dart-define=AOP_PROFILE=demo` or
-/// `--dart-define=AOP_PROFILE=production`.
+/// `--dart-define=TARSIUS_PROFILE=demo` or
+/// `--dart-define=TARSIUS_PROFILE=production`.
 class DeploymentProfileConfig {
   const DeploymentProfileConfig(this.profile);
 
   static const environmentValue = String.fromEnvironment(
-    'AOP_PROFILE',
+    'TARSIUS_PROFILE',
     defaultValue: 'demo',
   );
 
   final DeploymentProfile profile;
 
-  static DeploymentProfileConfig fromEnvironment() =>
-      parse(environmentValue);
+  static DeploymentProfileConfig fromEnvironment() => parse(environmentValue);
 
   static DeploymentProfileConfig parse(String value) {
     switch (value.trim().toLowerCase()) {
@@ -27,7 +26,7 @@ class DeploymentProfileConfig {
         return const DeploymentProfileConfig(DeploymentProfile.production);
       default:
         throw FormatException(
-          'Unknown AOP_PROFILE "$value". Expected "demo" or "production".',
+          'Unknown TARSIUS_PROFILE "$value". Expected "demo" or "production".',
         );
     }
   }

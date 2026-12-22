@@ -12,8 +12,8 @@ import 'json_repository.dart';
 /// * [store] holds ordinary data. [secrets] holds provider bearer tokens only,
 ///   so the data store never contains credentials.
 /// * Nothing saved yet → the app's built-in defaults apply.
-class AopPersistence {
-  AopPersistence._(this._store, this._secrets);
+class TarsiusPersistence {
+  TarsiusPersistence._(this._store, this._secrets);
 
   final KeyValueStore _store;
   final KeyValueStore _secrets;
@@ -25,7 +25,7 @@ class AopPersistence {
   List<AlertRule>? _rules;
   List<ProviderConfig>? _providers;
   List<Incident>? _incidents;
-  AopScope? _scope;
+  TarsiusScope? _scope;
   Duration? _refresh;
   ThemeMode? _theme;
   Set<String> _tokenIds = {};
@@ -53,10 +53,10 @@ class AopPersistence {
     encode: (v) => v.map((i) => i.toJson()).toList(),
     decode: (j) => decodeList(j, IncidentJson.fromJson),
   );
-  final _scopeRepo = JsonRepository<AopScope>(
+  final _scopeRepo = JsonRepository<TarsiusScope>(
     key: 'tarsius.scope',
     encode: (v) => v.toJson(),
-    decode: (j) => AopScope.fromJson(Map<String, dynamic>.from(j as Map)),
+    decode: (j) => TarsiusScope.fromJson(Map<String, dynamic>.from(j as Map)),
   );
   final _refreshRepo = JsonRepository<Duration>(
     key: 'tarsius.refreshSeconds',
@@ -70,11 +70,11 @@ class AopPersistence {
     decode: (j) => ThemeMode.values.byName(j as String),
   );
 
-  static Future<AopPersistence> open({
+  static Future<TarsiusPersistence> open({
     required KeyValueStore store,
     required KeyValueStore secrets,
   }) async {
-    final p = AopPersistence._(store, secrets);
+    final p = TarsiusPersistence._(store, secrets);
     p._dashboards = await p._dashboardsRepo.load(store, p.issues);
     p._rules = await p._rulesRepo.load(store, p.issues);
     p._incidents = await p._incidentsRepo.load(store, p.issues);
@@ -129,7 +129,7 @@ class AopPersistence {
       _guard('alert rules', () => _rulesRepo.save(_store, v));
   Future<void> saveIncidents(List<Incident> v) =>
       _guard('incidents', () => _incidentsRepo.save(_store, v));
-  Future<void> saveScope(AopScope v) =>
+  Future<void> saveScope(TarsiusScope v) =>
       _guard('scope', () => _scopeRepo.save(_store, v));
   Future<void> saveRefresh(Duration v) =>
       _guard('refresh interval', () => _refreshRepo.save(_store, v));

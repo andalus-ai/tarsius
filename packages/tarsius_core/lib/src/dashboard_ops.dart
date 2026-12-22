@@ -29,7 +29,8 @@ PanelDefinition defaultPanelFor(PanelType type, {String? id}) {
         unit: 'req/s',
         query: const QuerySpec(
           kind: SignalKind.metrics,
-          expression: 'sum by (instance) (rate(http_server_request_duration_seconds_count{$_app}[5m]))',
+          expression:
+              'sum by (instance) (rate(http_server_request_duration_seconds_count{$_app}[5m]))',
         ),
       ),
     PanelType.stat => PanelDefinition(
@@ -41,7 +42,8 @@ PanelDefinition defaultPanelFor(PanelType type, {String? id}) {
         unit: 'req/s',
         query: const QuerySpec(
           kind: SignalKind.metrics,
-          expression: 'sum(rate(http_server_request_duration_seconds_count{$_app}[5m]))',
+          expression:
+              'sum(rate(http_server_request_duration_seconds_count{$_app}[5m]))',
           window: Duration(minutes: 15),
         ),
       ),
@@ -134,7 +136,8 @@ DashboardDefinition removePanel(DashboardDefinition d, String panelId) =>
     d.copyWith(panels: d.panels.where((p) => p.id != panelId).toList());
 
 /// Moves a panel by [delta] positions in layout order (clamped to the ends).
-DashboardDefinition movePanel(DashboardDefinition d, String panelId, int delta) {
+DashboardDefinition movePanel(
+    DashboardDefinition d, String panelId, int delta) {
   final i = d.panels.indexWhere((p) => p.id == panelId);
   if (i < 0) return d;
   final j = (i + delta).clamp(0, d.panels.length - 1).toInt();
@@ -159,18 +162,25 @@ DashboardDefinition duplicatePanel(DashboardDefinition d, String panelId) {
 List<String> validatePanel(PanelDefinition p) {
   final errors = <String>[];
   if (p.title.trim().isEmpty) errors.add('Title is required.');
-  if (p.colSpan < 1 || p.colSpan > 12) errors.add('Width must be between 1 and 12 columns.');
-  if (p.height < 80 || p.height > 1000) errors.add('Height must be between 80 and 1000.');
+  if (p.colSpan < 1 || p.colSpan > 12)
+    errors.add('Width must be between 1 and 12 columns.');
+  if (p.height < 80 || p.height > 1000)
+    errors.add('Height must be between 80 and 1000.');
   final q = p.query;
   if (q == null) {
     errors.add('A query is required.');
   } else {
-    final needsExpression = q.kind == SignalKind.metrics || q.kind == SignalKind.logs;
-    if (needsExpression && q.expression.trim().isEmpty) errors.add('Query expression is required.');
-    if (q.window < const Duration(minutes: 1)) errors.add('Time window must be at least 1 minute.');
-    if (q.limit < 1 || q.limit > 1000) errors.add('Limit must be between 1 and 1000.');
+    final needsExpression =
+        q.kind == SignalKind.metrics || q.kind == SignalKind.logs;
+    if (needsExpression && q.expression.trim().isEmpty)
+      errors.add('Query expression is required.');
+    if (q.window < const Duration(minutes: 1))
+      errors.add('Time window must be at least 1 minute.');
+    if (q.limit < 1 || q.limit > 1000)
+      errors.add('Limit must be between 1 and 1000.');
   }
-  if (p.min != null && p.max != null && p.min! >= p.max!) errors.add('Min must be less than max.');
+  if (p.min != null && p.max != null && p.min! >= p.max!)
+    errors.add('Min must be less than max.');
   if (p.warnAt != null && p.errorAt != null && p.warnAt! > p.errorAt!) {
     errors.add('Warn threshold must not exceed the error threshold.');
   }

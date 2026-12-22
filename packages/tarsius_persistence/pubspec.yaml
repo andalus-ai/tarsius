@@ -18,3 +18,16 @@ dependencies:
     path: ../tarsius_alerts
   tarsius_dashboard:
     path: ../tarsius_dashboard
+
+# Tenun is consumed from git and itself requires a hosted tenun_core, which pub
+# only lets the ROOT package override. Keep this block identical in every package
+# that depends (transitively) on tarsius_ui so each one resolves when run on its own.
+dependency_overrides:
+  tenun:
+    git:
+      url: https://github.com/andalus-ai/tenun.git
+      ref: main
+  tenun_core:
+    git:
+      url: https://github.com/andalus-ai/tenun_core.git
+      ref: main

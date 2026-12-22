@@ -22,6 +22,9 @@ The existing repository is the source of truth. Extend and consolidate existing 
 - tarsius_alerting owns pure-Dart rule evaluation and incident behavior. tarsius_alerts owns Flutter state and UI.
 - tarsius_persistence owns storage adapters/binding. Preserve local mode, add remote persistence without making local preferences the production source of truth.
 - tarsius_auth owns Flutter authentication/session UI and client-side access integration. Server-side authorization remains mandatory.
+- tarsius_gateway owns framework-neutral server query authorization; optional `tarsius_gateway_*` packages adapt trusted identity, HTTP, persistence, and deployment services without duplicating core principals or RBAC.
+- `tarsius_gateway` owns the shared `GatewayPrincipalDirectory` SPI for mapping verified external issuer/subject identities to Tarsius-owned principals.
+- `tarsius_gateway_oauth` validates access-token status through OAuth 2.0 introspection; `tarsius_gateway_oidc` validates signed JWT access tokens through OIDC discovery and JWKS. Both resolve identities through `GatewayPrincipalDirectory`; never map arbitrary token role claims directly to Tarsius permissions.
 - tarsius_embed owns Flutter embedding and isolated host state. Do not couple it to console-only navigation.
 - apps/console composes packages; domain logic should not migrate into the console.
 - New backend, agent, gateway, or cross-framework SDK modules must have explicit dependency boundaries and must not force Flutter dependencies into pure-Dart contracts.
@@ -38,6 +41,7 @@ The existing repository is the source of truth. Extend and consolidate existing 
 - Organization, tenant, application, environment, deployment, service, and resource are distinct concepts.
 - Client-side permission checks are UX/defense-in-depth only. Every server API, query proxy, event ingestion endpoint, and administrative operation enforces authorization independently.
 - Tenant scope is derived/validated from authenticated identity and server-side grants, not trusted from arbitrary client scope fields.
+- Role-assignment scope follows organization → application → environment: application grants require an organization, and environment grants require both organization and application. Malformed legacy assignments must fail closed; never treat an app/environment identifier without its parent as a cross-tenant wildcard.
 - Secrets use a dedicated secret store. Never serialize tokens into ordinary configuration, logs, diagnostics, examples, or dashboard documents.
 - Embedding uses explicit origin policy and short-lived scoped credentials. Production must not default to allow-all access.
 - Redact sensitive log/trace attributes and payloads; document retention and data residency.

@@ -47,7 +47,7 @@ class DashboardView extends ConsumerWidget {
                     decorate,
                     p,
                     builders[p.type]?.call(context, p) ??
-                        AopCard(
+                        TarsiusCard(
                           title: p.title,
                           child: const EmptyView(
                             message: 'Unsupported panel type',

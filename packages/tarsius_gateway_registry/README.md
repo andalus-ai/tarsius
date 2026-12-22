@@ -1,0 +1,55 @@
+# tarsius_gateway_registry
+
+Storage-neutral organization/application/environment registry for the server
+query gateway.
+
+## Responsibilities
+
+- Require an active organization before registering an application.
+- Require an active application under the exact organization before registering
+  an environment.
+- Validate the complete organization → application → environment path on every
+  gateway query, independently of RBAC role assignments.
+- Bind provider IDs to an exact environment scope; reject unregistered or
+  disabled bindings.
+- Preserve lifecycle status and monotonic revisions through the host store.
+
+## Integration
+
+Wrap the host's normal provider resolver at the composition root:
+
+```dart
+final registry = GatewayResourceRegistry(store: resourceStore);
+final resolver = RegistryScopedProviderResolver(
+  registry: registry,
+  delegate: hostProviderResolver,
+);
+final gateway = MonitoringQueryGateway(
+  authenticator: authenticator,
+  providers: resolver,
+  audit: auditSink,
+);
+```
+
+The wrapper validates tenant existence and provider ownership before resolving
+any provider. Gateway RBAC remains a separate required authorization check.
+
+## Persistence contract
+
+Implement `GatewayResourceStore` with database constraints for unique resource
+keys and provider bindings, foreign keys for the parent hierarchy, transactional
+status/binding updates, redacted audit/outbox writes, and consistent reads.
+Soft deletion is represented by `GatewayResourceStatus.deleted`; do not reuse
+deleted IDs without an explicit host policy. The service deliberately does not
+choose a database or provide migrations.
+
+The host must additionally ensure that disabling/deleting a parent prevents
+child access immediately (the service checks every ancestor for each request).
+Provider bindings are exact-scope and never inherited across tenants.
+
+## Security boundary
+
+A valid principal role assignment does not prove that a resource exists or that
+it belongs to the requested tenant. This registry check is mandatory and
+complements—not replaces—principal RBAC, token validation, audit, rate limits,
+and server-side provider-secret handling.

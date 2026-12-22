@@ -7,22 +7,22 @@ import 'tarsius_embed_config.dart';
 import 'tarsius_embedded_host.dart';
 
 /// A complete dashboard inside any Flutter layout. Needs bounded height.
-class AopEmbeddedDashboard extends StatelessWidget {
-  const AopEmbeddedDashboard({
+class TarsiusEmbeddedDashboard extends StatelessWidget {
+  const TarsiusEmbeddedDashboard({
     super.key,
     required this.config,
     this.dashboardId,
     this.showToolbar = false,
   });
 
-  final AopEmbedConfig config;
+  final TarsiusEmbedConfig config;
 
   /// Dashboard to show; defaults to the first one available for the scope.
   final String? dashboardId;
   final bool showToolbar;
 
   @override
-  Widget build(BuildContext context) => AopEmbeddedHost(
+  Widget build(BuildContext context) => TarsiusEmbeddedHost(
     config: config,
     child: _Body(dashboardId: dashboardId, showToolbar: showToolbar),
   );

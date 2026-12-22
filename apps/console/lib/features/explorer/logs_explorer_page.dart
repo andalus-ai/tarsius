@@ -76,7 +76,7 @@ class _LogsExplorerPageState extends ConsumerState<LogsExplorerPage> {
       Expanded(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: AopCard(
+          child: TarsiusCard(
             child: LogListView(spec: _spec, minLevel: _level),
           ),
         ),

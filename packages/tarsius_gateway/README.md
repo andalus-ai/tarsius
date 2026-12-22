@@ -26,16 +26,29 @@ timeouts; and emits audit records on authorized query execution attempts.
 
 The optional `tarsius_gateway_shelf` package provides a Shelf HTTP binding for the versioned routes used by `tarsius_http_client`. It handles bounded JSON parsing, bearer-header extraction, normalized response serialization, and safe status mapping while keeping Shelf out of this package's dependencies. See `../tarsius_gateway_shelf/README.md` for mounting guidance.
 
-This is an application service, not a complete HTTP server. It intentionally
-does not implement OIDC/JWT verification, durable audit storage, distributed
-rate limiting, provider-secret storage, organization/resource existence
-validation, or an HTTP framework binding. Those must be supplied by the
-deployment composition root before production use.
+This is an application service, not a complete HTTP server. Optional adapters
+are kept outside this package: `tarsius_gateway_shelf` supplies the Shelf HTTP
+binding, `tarsius_gateway_oauth` supplies OAuth 2.0 RFC 7662 token
+introspection, and `tarsius_gateway_oidc` supplies OIDC discovery plus local
+JWT/JWKS access-token verification. Both map verified issuer + subject through the shared
+`GatewayPrincipalDirectory` SPI. The introspection adapter delegates
+cryptographic token validation and revocation to the authorization server;
+the JWKS adapter verifies signatures locally and cannot observe revocation
+immediately.
+
+Durable audit storage, distributed rate limiting, provider-secret storage,
+organization/resource existence validation, and production deployment
+hardening must still be supplied by the composition root. The host-owned
+principal directory must also satisfy the [G5 principal directory contract](../../docs/architecture/gateway-principal-directory-contract.md),
+including exact issuer/subject linking, active-account checks, current
+hierarchical grants, and documented revocation propagation. The SPI and
+contract do not constitute a durable production adapter.
 
 ## Integration sequence
 
-1. Implement `GatewayAuthenticator` with the deployment's trusted identity
-   provider.
+1. Choose `OAuth2IntrospectionAuthenticator` for opaque tokens or online
+   revocation checks, or `OidcJwksAuthenticator` for signed JWT access tokens.
+   Both require a server-owned `GatewayPrincipalDirectory`.
 2. Implement `ScopedProviderResolver` against server-side provider metadata
    and secret storage.
 3. Implement a durable `GatewayAuditSink`.

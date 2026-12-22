@@ -5,7 +5,7 @@ import 'package:tarsius_embed/tarsius_embed.dart';
 /// Embeds an existing Tarsius dashboard as a compiled Alhambra plugin.
 ///
 /// The host constructs this plugin and supplies an already-authorized
-/// [AopEmbedConfig]. Authentication and authorization remain host/service
+/// [TarsiusEmbedConfig]. Authentication and authorization remain host/service
 /// responsibilities; Alhambra navigation visibility is not an access grant.
 final class TarsiusMonitoringPlugin implements AlhambraPlugin {
   TarsiusMonitoringPlugin({
@@ -26,18 +26,18 @@ final class TarsiusMonitoringPlugin implements AlhambraPlugin {
 
   /// Configuration supplied by the host. Provider credentials must be
   /// short-lived and scoped; production hosts should use a Tarsius API/BFF.
-  final AopEmbedConfig config;
+  final TarsiusEmbedConfig config;
   final String? dashboardId;
   final bool showToolbar;
   final Set<NavigationContext> navigationContexts;
 
   @override
   PluginMetadata get metadata => const PluginMetadata(
-        id: pluginId,
-        name: 'Tarsius Monitoring',
-        version: '0.1.0',
-        description: 'Observability dashboards embedded in an Alhambra host.',
-      );
+    id: pluginId,
+    name: 'Tarsius Monitoring',
+    version: '0.1.0',
+    description: 'Observability dashboards embedded in an Alhambra host.',
+  );
 
   @override
   Future<void> activate(PluginContext context) async {
@@ -47,7 +47,7 @@ final class TarsiusMonitoringPlugin implements AlhambraPlugin {
         ownerId: pluginId,
         title: 'Monitoring overview',
         icon: Icons.monitor_heart_outlined,
-        builder: (_) => AopEmbeddedDashboard(
+        builder: (_) => TarsiusEmbeddedDashboard(
           config: config,
           dashboardId: dashboardId,
           showToolbar: showToolbar,

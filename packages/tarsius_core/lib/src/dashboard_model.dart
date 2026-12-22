@@ -1,6 +1,14 @@
 import 'queries.dart';
 
-enum PanelType { timeSeries, stat, gauge, logStream, traceList, serviceStatus, eventStream }
+enum PanelType {
+  timeSeries,
+  stat,
+  gauge,
+  logStream,
+  traceList,
+  serviceStatus,
+  eventStream
+}
 
 class PanelDefinition {
   const PanelDefinition({
@@ -137,7 +145,8 @@ class DashboardDefinition {
         name: j['name'] as String,
         description: (j['description'] as String?) ?? '',
         panels: (j['panels'] as List)
-            .map((e) => PanelDefinition.fromJson(Map<String, dynamic>.from(e as Map)))
+            .map((e) =>
+                PanelDefinition.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList(),
       );
 }

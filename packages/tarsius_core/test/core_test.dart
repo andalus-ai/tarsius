@@ -5,7 +5,7 @@ import 'package:test/test.dart';
 
 void main() {
   test('renderQuery substitutes scope variables', () {
-    const scope = AopScope(
+    const scope = TarsiusScope(
       organizationId: 'o',
       applicationId: 'gamelan',
       environmentId: 'prod',

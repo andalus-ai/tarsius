@@ -2,7 +2,7 @@ import 'queries.dart';
 import 'scope.dart';
 import 'signals.dart';
 
-/// Executes telemetry queries for an authorized [AopScope].
+/// Executes telemetry queries for an authorized [TarsiusScope].
 ///
 /// Implementations may be backed by a remote Tarsius API/BFF or a trusted
 /// local data plane. This interface deliberately contains no transport,
@@ -19,7 +19,7 @@ abstract interface class MonitoringQueryClient {
   /// When [providerId] is null, the implementation selects the configured
   /// primary metrics provider for the authorized scope.
   Future<MetricsResult> queryMetrics({
-    required AopScope scope,
+    required TarsiusScope scope,
     required MetricsQuery query,
     String? providerId,
   });
@@ -29,7 +29,7 @@ abstract interface class MonitoringQueryClient {
   /// When [providerId] is null, the implementation selects the configured
   /// primary logs provider for the authorized scope.
   Future<LogsResult> queryLogs({
-    required AopScope scope,
+    required TarsiusScope scope,
     required LogsQuery query,
     String? providerId,
   });
@@ -39,7 +39,7 @@ abstract interface class MonitoringQueryClient {
   /// When [providerId] is null, the implementation selects the configured
   /// primary traces provider for the authorized scope.
   Future<TracesResult> queryTraces({
-    required AopScope scope,
+    required TarsiusScope scope,
     required TracesQuery query,
     String? providerId,
   });

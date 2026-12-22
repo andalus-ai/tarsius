@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-class AopCard extends StatelessWidget {
-  const AopCard({
+class TarsiusCard extends StatelessWidget {
+  const TarsiusCard({
     super.key,
     this.title,
     this.trailing,
@@ -29,15 +29,19 @@ class AopCard extends StatelessWidget {
             if (title != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Row(children: [
-                  Expanded(
-                    child: Text(title!,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall),
-                  ),
-                  if (trailing != null) trailing!,
-                ]),
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                    if (trailing != null) trailing!,
+                  ],
+                ),
               ),
             if (expand) Expanded(child: child) else child,
           ],

@@ -6,27 +6,27 @@ import 'package:tarsius_core/tarsius_core.dart' show Permission;
 import 'access_state.dart';
 import 'extension_state.dart';
 
-class ScopeNotifier extends Notifier<AopScope> {
-  ScopeNotifier([AopScope? initial])
+class ScopeNotifier extends Notifier<TarsiusScope> {
+  ScopeNotifier([TarsiusScope? initial])
     : _initial =
           initial ??
-          const AopScope(
+          const TarsiusScope(
             organizationId: 'default',
             applicationId: 'gamelan',
             environmentId: 'production',
           );
 
-  final AopScope _initial;
+  final TarsiusScope _initial;
 
   @override
-  AopScope build() => _initial;
+  TarsiusScope build() => _initial;
 
   void setApplication(String id) => state = state.copyWith(applicationId: id);
   void setEnvironment(String id) => state = state.copyWith(environmentId: id);
-  void setScope(AopScope scope) => state = scope;
+  void setScope(TarsiusScope scope) => state = scope;
 }
 
-final scopeProvider = NotifierProvider<ScopeNotifier, AopScope>(
+final scopeProvider = NotifierProvider<ScopeNotifier, TarsiusScope>(
   ScopeNotifier.new,
 );
 

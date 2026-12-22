@@ -8,7 +8,7 @@ import 'formatters.dart';
 import 'palette.dart';
 import 'series_alignment.dart';
 
-/// Adapter from AOP series to a Tenun [LineChartConfig]. Keeps every Tenun
+/// Adapter from TARSIUS series to a Tenun [LineChartConfig]. Keeps every Tenun
 /// type out of the rest of the platform so the chart backend stays swappable.
 LineChartConfig buildTenunLineConfig({
   required BuildContext context,

@@ -6,6 +6,8 @@ on:
       - 'packages/tarsius_core/**'
       - 'packages/tarsius_providers/**'
       - 'packages/tarsius_gateway/**'
+      - 'packages/tarsius_gateway_oauth/**'
+      - 'packages/tarsius_gateway_oidc/**'
       - 'packages/tarsius_gateway_shelf/**'
       - 'packages/tarsius_http_client/**'
       - '.github/workflows/tarsius-gateway-http.yml'
@@ -15,6 +17,8 @@ on:
       - 'packages/tarsius_core/**'
       - 'packages/tarsius_providers/**'
       - 'packages/tarsius_gateway/**'
+      - 'packages/tarsius_gateway_oidc/**'
+      - 'packages/tarsius_gateway_oauth/**'
       - 'packages/tarsius_gateway_shelf/**'
       - 'packages/tarsius_http_client/**'
       - '.github/workflows/tarsius-gateway-http.yml'
@@ -30,6 +34,16 @@ jobs:
           sdk: stable
       - name: Test gateway application service
         working-directory: packages/tarsius_gateway
+        run: |
+          dart pub get
+          dart test
+      - name: Test OAuth introspection adapter
+        working-directory: packages/tarsius_gateway_oauth
+        run: |
+          dart pub get
+          dart test
+      - name: Test OIDC JWKS authenticator
+        working-directory: packages/tarsius_gateway_oidc
         run: |
           dart pub get
           dart test

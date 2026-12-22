@@ -74,7 +74,7 @@ class _MetricsExplorerPageState extends ConsumerState<MetricsExplorerPage> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: _spec.expression.isEmpty
               ? const EmptyView(message: 'Enter a query and press Run')
-              : AopCard(child: MetricsChartView(spec: _spec)),
+              : TarsiusCard(child: MetricsChartView(spec: _spec)),
         ),
       ),
     ],

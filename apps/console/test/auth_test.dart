@@ -182,38 +182,41 @@ void main() {
       },
     );
 
-    test('disabled users cannot sign in; duplicate usernames and weak passwords are rejected', () async {
-      await setup();
-      final u = await auth.create(
-        username: 'bob',
-        displayName: 'Bob',
-        password: strong,
-        assignments: const [RoleAssignment(roleId: 'viewer')],
-      );
-      await auth.update(
-        u.id,
-        displayName: 'Bob',
-        assignments: u.assignments,
-        disabled: true,
-      );
-      await expectLater(
-        auth.signIn(username: 'bob', password: strong),
-        throwsA(isA<AuthException>()),
-      );
-      await expectLater(
-        auth.create(
-          username: 'BOB',
-          displayName: '',
+    test(
+      'disabled users cannot sign in; duplicate usernames and weak passwords are rejected',
+      () async {
+        await setup();
+        final u = await auth.create(
+          username: 'bob',
+          displayName: 'Bob',
           password: strong,
-          assignments: const [],
-        ),
-        throwsA(isA<AuthException>()),
-      );
-      await expectLater(
-        auth.setPassword(u.id, 'short'),
-        throwsA(isA<AuthException>()),
-      );
-    });
+          assignments: const [RoleAssignment(roleId: 'viewer')],
+        );
+        await auth.update(
+          u.id,
+          displayName: 'Bob',
+          assignments: u.assignments,
+          disabled: true,
+        );
+        await expectLater(
+          auth.signIn(username: 'bob', password: strong),
+          throwsA(isA<AuthException>()),
+        );
+        await expectLater(
+          auth.create(
+            username: 'BOB',
+            displayName: '',
+            password: strong,
+            assignments: const [],
+          ),
+          throwsA(isA<AuthException>()),
+        );
+        await expectLater(
+          auth.setPassword(u.id, 'short'),
+          throwsA(isA<AuthException>()),
+        );
+      },
+    );
 
     test(
       'a corrupt user store is reported, never treated as first run',
@@ -285,60 +288,63 @@ void main() {
     );
   });
 
-  test('access follows the session: viewers browse, admins administer, signed-out sees nothing', () async {
-    final auth = StaticAuthProvider(
-      const Principal(
-        id: 'v',
-        displayName: 'V',
-        assignments: [
-          RoleAssignment(roleId: 'viewer', applicationId: 'gamelan'),
+  test(
+    'access follows the session: viewers browse, admins administer, signed-out sees nothing',
+    () async {
+      final auth = StaticAuthProvider(
+        const Principal(
+          id: 'v',
+          displayName: 'V',
+          assignments: [
+            RoleAssignment(roleId: 'viewer', applicationId: 'gamelan'),
+          ],
+        ),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          ...authOverrides,
+          authProviderProvider.overrideWithValue(auth),
         ],
-      ),
-    );
-    final container = ProviderContainer(
-      overrides: [
-        ...authOverrides,
-        authProviderProvider.overrideWithValue(auth),
-      ],
-    );
-    addTearDown(container.dispose);
+      );
+      addTearDown(container.dispose);
 
-    expect(
-      container.read(accessCheckerProvider).can(Permission.dashboardsRead),
-      isFalse,
-      reason: 'not signed in yet',
-    );
-    container.read(authStateProvider);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(container.read(authStateProvider), isA<AuthSignedIn>());
+      expect(
+        container.read(accessCheckerProvider).can(Permission.dashboardsRead),
+        isFalse,
+        reason: 'not signed in yet',
+      );
+      container.read(authStateProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(container.read(authStateProvider), isA<AuthSignedIn>());
 
-    final access = container.read(accessCheckerProvider);
-    const prod = AopScope(
-      organizationId: 'default',
-      applicationId: 'gamelan',
-      environmentId: 'production',
-    );
-    expect(access.can(Permission.dashboardsRead, scope: prod), isTrue);
-    expect(access.can(Permission.explore, scope: prod), isFalse);
-    expect(
-      access.can(
-        Permission.dashboardsRead,
-        scope: prod.copyWith(applicationId: 'syirkah'),
-      ),
-      isFalse,
-    );
-    expect(access.can(Permission.usersManage), isFalse);
+      final access = container.read(accessCheckerProvider);
+      const prod = TarsiusScope(
+        organizationId: 'default',
+        applicationId: 'gamelan',
+        environmentId: 'production',
+      );
+      expect(access.can(Permission.dashboardsRead, scope: prod), isTrue);
+      expect(access.can(Permission.explore, scope: prod), isFalse);
+      expect(
+        access.can(
+          Permission.dashboardsRead,
+          scope: prod.copyWith(applicationId: 'syirkah'),
+        ),
+        isFalse,
+      );
+      expect(access.can(Permission.usersManage), isFalse);
 
-    await container.read(authStateProvider.notifier).signOut();
-    expect(
-      container
-          .read(accessCheckerProvider)
-          .can(Permission.dashboardsRead, scope: prod),
-      isFalse,
-    );
-    expect(
-      container.read(auditProvider).map((e) => e.action),
-      contains('auth.sign_out'),
-    );
-  });
+      await container.read(authStateProvider.notifier).signOut();
+      expect(
+        container
+            .read(accessCheckerProvider)
+            .can(Permission.dashboardsRead, scope: prod),
+        isFalse,
+      );
+      expect(
+        container.read(auditProvider).map((e) => e.action),
+        contains('auth.sign_out'),
+      );
+    },
+  );
 }

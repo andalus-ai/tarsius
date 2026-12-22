@@ -45,7 +45,8 @@ class ProviderConfig {
   final String baseUrl;
   final String? bearerToken;
 
-  ProviderConfig copyWith({String? name, String? baseUrl, String? bearerToken}) =>
+  ProviderConfig copyWith(
+          {String? name, String? baseUrl, String? bearerToken}) =>
       ProviderConfig(
         id: id,
         name: name ?? this.name,

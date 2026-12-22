@@ -6,9 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'tarsius_persistence.dart';
 
-/// Override with the instance returned by `AopPersistence.open`. Null disables
+/// Override with the instance returned by `TarsiusPersistence.open`. Null disables
 /// persistence (tests, embeds).
-final tarsiusPersistenceProvider = Provider<AopPersistence?>((ref) => null);
+final tarsiusPersistenceProvider = Provider<TarsiusPersistence?>((ref) => null);
 
 /// Coalesces rapid changes per key into one write.
 class DebouncedSaver {
