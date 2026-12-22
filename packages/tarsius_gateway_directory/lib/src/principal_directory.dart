@@ -103,7 +103,7 @@ class PersistentGatewayPrincipalDirectory
     if (record == null || record.status != DirectoryPrincipalStatus.active) {
       return null;
     }
-    if (record.revision < 0 || !_validPrincipal(record.principal)) {
+    if (record.revision <= 0 || !_validPrincipal(record.principal)) {
       // Corrupt or malformed authorization data must never grant access.
       return null;
     }
@@ -196,15 +196,22 @@ class PersistentGatewayPrincipalDirectory
     );
   }
 
-  static bool _validPrincipal(Principal principal) =>
-      principal.id.trim().isNotEmpty &&
-      principal.id.length <= 512 &&
-      principal.displayName.trim().isNotEmpty &&
-      principal.assignments.every(
-        (assignment) =>
-            BuiltInRoles.byId(assignment.roleId) != null &&
-            assignment.hasValidScopeHierarchy,
-      );
+  static bool _validPrincipal(Principal principal) {
+    if (principal.id.trim().isEmpty ||
+        principal.id.length > 512 ||
+        principal.displayName.trim().isEmpty) {
+      return false;
+    }
+    final seen = <RoleAssignment>{};
+    for (final assignment in principal.assignments) {
+      if (BuiltInRoles.byId(assignment.roleId) == null ||
+          !assignment.hasValidScopeHierarchy ||
+          !seen.add(assignment)) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   static void _validateIdentity(String issuer, String subject) {
     // Preserve exact issuer and subject bytes; never normalize identifiers.
