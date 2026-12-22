@@ -12,7 +12,7 @@ class FakeDirectoryStore implements GatewayDirectoryStore {
   final mutations = <String>[];
   bool failReads = false;
 
-  String _key(String issuer, String subject) => '$issuer\u0000$subject';
+  String _key(String issuer, String subject) => '$issuer|$subject';
 
   void seed(Principal principal, {DirectoryPrincipalStatus status = DirectoryPrincipalStatus.active}) {
     principals[principal.id] = DirectoryPrincipalRecord(
