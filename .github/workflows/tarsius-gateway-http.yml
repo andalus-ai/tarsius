@@ -21,6 +21,8 @@ on:
       - 'packages/tarsius_gateway/**'
       - 'packages/tarsius_gateway_oidc/**'
       - 'packages/tarsius_gateway_oauth/**'
+      - 'packages/tarsius_gateway_directory/**'
+      - 'packages/tarsius_gateway_registry/**'
       - 'packages/tarsius_gateway_shelf/**'
       - 'packages/tarsius_http_client/**'
       - '.github/workflows/tarsius-gateway-http.yml'
