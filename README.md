@@ -20,7 +20,8 @@ Flutter app.
 | `packages/tarsius_providers` | no | Prometheus / Loki / Tempo adapters, simulated provider, registry |
 | `packages/tarsius_gateway` | no | Framework-neutral server query gateway, authorization and trusted principal-directory SPI |
 | `packages/tarsius_gateway_oauth` | no | OAuth 2.0 token-introspection authenticator |
-| `packages/tarsius_gateway_oidc` | no | OIDC discovery and JWKS-backed JWT access-token authenticator |\n| `packages/tarsius_gateway_directory` | no | Persistent principal-directory service and external identity-link lifecycle over a host storage adapter |
+| `packages/tarsius_gateway_oidc` | no | OIDC discovery and JWKS-backed JWT access-token authenticator 
+| `packages/tarsius_gateway_directory` | no | Persistent principal-directory service and external identity-link lifecycle over a host storage adapter |
 | `packages/tarsius_gateway_shelf` | no | Optional Shelf HTTP binding for gateway routes |
 | `packages/tarsius_http_client` | no | Remote `MonitoringQueryClient` HTTP adapter |
 | `packages/tarsius_core` | no | Domain model, query contracts, provider & extension SPIs |
@@ -110,7 +111,7 @@ shared `GatewayPrincipalDirectory`; role and scope grants remain Tarsius-owned
 and are never copied from arbitrary token claims. The host must still provide
 a trusted principal directory, scope/resource grant validation, server-side
 provider secrets, durable audit storage, and distributed quotas. These
-packages do not by themselves constitute a complete production BFF.
+packages do not by themselves constitute a complete production BFF.\n\n`tarsius_gateway_directory` provides the storage-neutral principal-directory\nservice and identity-link lifecycle. The host must implement its durable\n`GatewayDirectoryStore` with unique issuer/subject constraints, transactional\naudit/outbox writes, current grant snapshots, and cross-replica revocation\nsemantics. It intentionally does not select a database or claim that a\nproduction persistence adapter is included.
 
 See [Authorized Monitoring Query Boundary](docs/architecture/authorized-monitoring-query-boundary.md)
 and the package READMEs for integration and security constraints.
