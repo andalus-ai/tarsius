@@ -129,7 +129,7 @@ void main() {
   test(
     'application grants are organization-bound even when IDs are reused',
     () {
-    final c = checker([
+      final c = checker([
       const RoleAssignment(
         roleId: 'developer',
         organizationId: 'org-a',
@@ -141,15 +141,15 @@ void main() {
         Permission.dashboardsWrite,
         scope('shared-app-id', 'prod', organization: 'org-a'),
       ),
-      isTrue,
-    );
-    expect(
-      c.can(
-        Permission.dashboardsWrite,
-        scope('shared-app-id', 'prod', organization: 'org-b'),
-      ),
-      isFalse,
-    );
+          isTrue,
+        );
+      expect(
+        c.can(
+          Permission.dashboardsWrite,
+          scope('shared-app-id', 'prod', organization: 'org-b'),
+        ),
+        isFalse,
+      );
     },
   );
 
