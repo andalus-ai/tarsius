@@ -10,6 +10,7 @@ class FakeDirectoryStore implements GatewayDirectoryStore {
   final identities = <String, String>{};
   final principals = <String, DirectoryPrincipalRecord>{};
   final mutations = <String>[];
+  bool failReads = false;
 
   String _key(String issuer, String subject) => '$issuer\u0000$subject';
 
@@ -26,6 +27,7 @@ class FakeDirectoryStore implements GatewayDirectoryStore {
     required String issuer,
     required String subject,
   }) async {
+    if (failReads) throw StateError('directory_unavailable');
     final id = identities[_key(issuer, subject)];
     return id == null ? null : principals[id];
   }
@@ -301,16 +303,10 @@ void main() {
   });
 
   test('store failures propagate rather than falling back to claims', () async {
-    await directory.linkIdentity(
-      issuer: issuer,
-      subject: subject,
-      principalId: 'principal-1',
-      actorId: 'admin-1',
-    );
-    store.principals.clear();
-    expect(
-      await directory.resolve(issuer: issuer, subject: subject),
-      isNull,
+    store.failReads = true;
+    await expectLater(
+      directory.resolve(issuer: issuer, subject: subject),
+      throwsStateError,
     );
   });
 }
