@@ -1,39 +1,34 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# Tarsius Core
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+Pure-Dart domain models and stable contracts shared by Tarsius applications,
+embeds, providers, and server-side adapters. This package has no Flutter,
+Riverpod, HTTP transport, or concrete storage dependency.
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
+## Main contracts
 
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
+- Monitoring scopes, time ranges, and typed metrics/logs/traces queries.
+- Signal and provider SPIs.
+- Principals, role assignments, permissions, and access-checking contracts.
+- Authentication, persistence, audit, and extension interfaces.
 
-## Features
+## Authorization scope hierarchy
 
-TODO: List what your package can do. Maybe include images, gifs, or videos.
+A `RoleAssignment` follows the resource hierarchy
+**organization → application → environment**:
 
-## Getting started
+- No scope fields means a global assignment.
+- An organization without application or environment grants within that
+  organization.
+- An application assignment must include its owning organization.
+- An environment assignment must include both its organization and application.
 
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
+Assignments missing a required parent are malformed and fail closed. Older
+application/environment assignments without an organization must be migrated
+by adding the owning organization; do not rely on application or environment
+IDs being globally unique. Server authorization must evaluate the complete
+`TarsiusScope`. `canAnywhere` is for UI discovery and is not a substitute
+for a server authorization decision.
 
 ## Usage
 
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
-
-```dart
-const like = 'sample';
-```
-
-## Additional information
-
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+Import `package:tarsius_core/tarsius_core.dart` to use the public contracts.
