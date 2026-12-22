@@ -41,6 +41,7 @@ The existing repository is the source of truth. Extend and consolidate existing 
 - Organization, tenant, application, environment, deployment, service, and resource are distinct concepts.
 - Client-side permission checks are UX/defense-in-depth only. Every server API, query proxy, event ingestion endpoint, and administrative operation enforces authorization independently.
 - Tenant scope is derived/validated from authenticated identity and server-side grants, not trusted from arbitrary client scope fields.
+- Role-assignment scope follows organization → application → environment: application grants require an organization, and environment grants require both organization and application. Malformed legacy assignments must fail closed; never treat an app/environment identifier without its parent as a cross-tenant wildcard.
 - Secrets use a dedicated secret store. Never serialize tokens into ordinary configuration, logs, diagnostics, examples, or dashboard documents.
 - Embedding uses explicit origin policy and short-lived scoped credentials. Production must not default to allow-all access.
 - Redact sensitive log/trace attributes and payloads; document retention and data residency.

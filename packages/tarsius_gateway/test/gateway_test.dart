@@ -60,17 +60,17 @@ class FakeAudit implements GatewayAuditSink {
 }
 
 Principal principalFor(TarsiusScope allowedScope) => Principal(
-      id: 'user-1',
-      displayName: 'Test User',
-      assignments: [
-        RoleAssignment(
-          roleId: 'viewer',
-          organizationId: allowedScope.organizationId,
-          applicationId: allowedScope.applicationId,
-          environmentId: allowedScope.environmentId,
-        ),
-      ],
-    );
+  id: 'user-1',
+  displayName: 'Test User',
+  assignments: [
+    RoleAssignment(
+      roleId: 'viewer',
+      organizationId: allowedScope.organizationId,
+      applicationId: allowedScope.applicationId,
+      environmentId: allowedScope.environmentId,
+    ),
+  ],
+);
 
 void main() {
   late FakeResolver resolver;
@@ -148,6 +148,33 @@ void main() {
       );
       expect(resolver.resolutions, 0);
       expect(audit.records.single.outcome, 'denied');
+      expect(audit.records.single.reasonCode, 'forbidden');
+    },
+  );
+
+  test(
+    'same application and environment IDs in another organization are denied',
+    () async {
+      const otherOrganization = TarsiusScope(
+        organizationId: 'org-b',
+        applicationId: 'app-a',
+        environmentId: 'prod',
+      );
+      await expectLater(
+        gateway.queryMetrics(
+          bearerToken: 'valid',
+          scope: otherOrganization,
+          query: MetricsQuery(
+            expression: 'up',
+            range: queryRange,
+            step: const Duration(seconds: 15),
+          ),
+        ),
+        throwsA(
+          isA<GatewayException>().having((e) => e.statusCode, 'status', 403),
+        ),
+      );
+      expect(resolver.resolutions, 0);
       expect(audit.records.single.reasonCode, 'forbidden');
     },
   );
