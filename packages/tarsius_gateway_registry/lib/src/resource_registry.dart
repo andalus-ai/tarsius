@@ -245,7 +245,10 @@ class GatewayResourceRegistry {
         !resource.isEnvironment) {
       throw const GatewayRegistryException('invalid_provider_binding');
     }
-    await _requireActive(resource);
+    final environment = await _requireActive(resource);
+    if (environment.kind != GatewayResourceKind.environment) {
+      throw const GatewayRegistryException('invalid_provider_resource_kind');
+    }
     final existing = await _store.findProviderBinding(resource, providerId);
     if (existing != null && existing.enabled) {
       throw const GatewayRegistryException('provider_binding_exists');
