@@ -20,7 +20,7 @@ Flutter app.
 | `packages/tarsius_providers` | no | Prometheus / Loki / Tempo adapters, simulated provider, registry |
 | `packages/tarsius_gateway` | no | Framework-neutral server query gateway, authorization and trusted principal-directory SPI |
 | `packages/tarsius_gateway_oauth` | no | OAuth 2.0 token-introspection authenticator |
-| `packages/tarsius_gateway_oidc` | no | OIDC discovery and JWKS-backed JWT access-token authenticator 
+| `packages/tarsius_gateway_oidc` | no | OIDC discovery and JWKS-backed JWT access-token authenticator |
 | `packages/tarsius_gateway_directory` | no | Persistent principal-directory service and external identity-link lifecycle over a host storage adapter |
 | `packages/tarsius_gateway_shelf` | no | Optional Shelf HTTP binding for gateway routes |
 | `packages/tarsius_http_client` | no | Remote `MonitoringQueryClient` HTTP adapter |
