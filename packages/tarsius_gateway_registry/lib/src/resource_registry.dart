@@ -1,0 +1,325 @@
+import 'package:tarsius_core/tarsius_core.dart';
+import 'package:tarsius_gateway/tarsius_gateway.dart';
+import 'package:tarsius_providers/tarsius_providers.dart';
+
+enum GatewayResourceKind { organization, application, environment }
+
+enum GatewayResourceStatus { active, disabled, deleted }
+
+/// Canonical tenant path. IDs are opaque and compared exactly (case-sensitive).
+class GatewayResourceKey {
+  const GatewayResourceKey({
+    required this.organizationId,
+    this.applicationId,
+    this.environmentId,
+  });
+
+  final String organizationId;
+  final String? applicationId;
+  final String? environmentId;
+
+  bool get isOrganization => applicationId == null && environmentId == null;
+  bool get isApplication => applicationId != null && environmentId == null;
+  bool get isEnvironment => applicationId != null && environmentId != null;
+
+  bool get isValid =>
+      _validId(organizationId) &&
+      (applicationId == null || _validId(applicationId!)) &&
+      (environmentId == null || _validId(environmentId!)) &&
+      (environmentId == null || applicationId != null);
+
+  static bool _validId(String value) =>
+      value.trim().isNotEmpty && value.length <= 512;
+
+  @override
+  bool operator ==(Object other) =>
+      other is GatewayResourceKey &&
+      other.organizationId == organizationId &&
+      other.applicationId == applicationId &&
+      other.environmentId == environmentId;
+
+  @override
+  int get hashCode => Object.hash(organizationId, applicationId, environmentId);
+}
+
+class GatewayResourceRecord {
+  const GatewayResourceRecord({
+    required this.key,
+    required this.kind,
+    required this.status,
+    required this.revision,
+  });
+
+  final GatewayResourceKey key;
+  final GatewayResourceKind kind;
+  final GatewayResourceStatus status;
+  final int revision;
+}
+
+class GatewayProviderBinding {
+  const GatewayProviderBinding({
+    required this.resource,
+    required this.providerId,
+    required this.enabled,
+    required this.revision,
+  });
+
+  final GatewayResourceKey resource;
+  final String providerId;
+  final bool enabled;
+  final int revision;
+}
+
+/// Host persistence SPI. Implementations must use transactions, unique keys,
+/// foreign keys, and monotonic revisions. A lookup must return one consistent
+/// snapshot; mutations and audit/outbox records must commit atomically.
+abstract interface class GatewayResourceStore {
+  Future<GatewayResourceRecord?> findResource(GatewayResourceKey key);
+  Future<void> putResource(GatewayResourceRecord record, {required String actorId});
+  Future<void> setResourceStatus(
+    GatewayResourceKey key,
+    GatewayResourceStatus status, {
+    required String actorId,
+  });
+  Future<GatewayProviderBinding?> findProviderBinding(
+    GatewayResourceKey resource,
+    String providerId,
+  );
+  Future<void> putProviderBinding(
+    GatewayProviderBinding binding, {
+    required String actorId,
+  });
+}
+
+class GatewayRegistryException implements Exception {
+  const GatewayRegistryException(this.code);
+  final String code;
+  @override
+  String toString() => 'GatewayRegistryException($code)';
+}
+
+/// Enforces existence and lifecycle at every level of the tenant hierarchy.
+class GatewayResourceRegistry {
+  GatewayResourceRegistry({required GatewayResourceStore store})
+      : _store = store;
+
+  final GatewayResourceStore _store;
+
+  Future<void> registerOrganization(String id, {required String actorId}) =>
+      _register(
+        GatewayResourceKey(organizationId: id),
+        GatewayResourceKind.organization,
+        actorId,
+      );
+
+  Future<void> registerApplication(
+    String organizationId,
+    String applicationId, {
+    required String actorId,
+  }) async {
+    final parent = await _requireActive(
+      GatewayResourceKey(organizationId: organizationId),
+    );
+    if (parent.kind != GatewayResourceKind.organization) {
+      throw const GatewayRegistryException('invalid_parent_resource');
+    }
+    await _register(
+      GatewayResourceKey(
+        organizationId: organizationId,
+        applicationId: applicationId,
+      ),
+      GatewayResourceKind.application,
+      actorId,
+    );
+  }
+
+  Future<void> registerEnvironment(
+    String organizationId,
+    String applicationId,
+    String environmentId, {
+    required String actorId,
+  }) async {
+    final parent = await _requireActive(
+      GatewayResourceKey(
+        organizationId: organizationId,
+        applicationId: applicationId,
+      ),
+    );
+    if (parent.kind != GatewayResourceKind.application) {
+      throw const GatewayRegistryException('invalid_parent_resource');
+    }
+    await _register(
+      GatewayResourceKey(
+        organizationId: organizationId,
+        applicationId: applicationId,
+        environmentId: environmentId,
+      ),
+      GatewayResourceKind.environment,
+      actorId,
+    );
+  }
+
+  Future<void> _register(
+    GatewayResourceKey key,
+    GatewayResourceKind kind,
+    String actorId,
+  ) async {
+    _validateActor(actorId);
+    if (!key.isValid ||
+        (kind == GatewayResourceKind.organization && !key.isOrganization) ||
+        (kind == GatewayResourceKind.application && !key.isApplication) ||
+        (kind == GatewayResourceKind.environment && !key.isEnvironment)) {
+      throw const GatewayRegistryException('invalid_resource_key');
+    }
+    final existing = await _store.findResource(key);
+    if (existing != null && existing.status != GatewayResourceStatus.deleted) {
+      throw const GatewayRegistryException('resource_already_exists');
+    }
+    await _store.putResource(
+      GatewayResourceRecord(
+        key: key,
+        kind: kind,
+        status: GatewayResourceStatus.active,
+        revision: (existing?.revision ?? 0) + 1,
+      ),
+      actorId: actorId,
+    );
+  }
+
+  Future<void> setStatus(
+    GatewayResourceKey key,
+    GatewayResourceStatus status, {
+    required String actorId,
+  }) async {
+    _validateActor(actorId);
+    if (!key.isValid) {
+      throw const GatewayRegistryException('invalid_resource_key');
+    }
+    await _requireActive(key);
+    await _store.setResourceStatus(key, status, actorId: actorId);
+  }
+
+  /// Resolves a requested environment scope only when organization,
+  /// application, and environment all exist and are active in that exact
+  /// parent chain. This is deliberately independent of role assignments.
+  Future<void> validateScope(TarsiusScope scope) async {
+    final key = GatewayResourceKey(
+      organizationId: scope.organizationId,
+      applicationId: scope.applicationId,
+      environmentId: scope.environmentId,
+    );
+    if (!key.isValid || !key.isEnvironment) {
+      throw const GatewayRegistryException('invalid_resource_scope');
+    }
+    final organization = await _requireActive(
+      GatewayResourceKey(organizationId: key.organizationId),
+    );
+    final application = await _requireActive(
+      GatewayResourceKey(
+        organizationId: key.organizationId,
+        applicationId: key.applicationId,
+      ),
+    );
+    final environment = await _requireActive(key);
+    if (organization.kind != GatewayResourceKind.organization ||
+        application.kind != GatewayResourceKind.application ||
+        environment.kind != GatewayResourceKind.environment) {
+      throw const GatewayRegistryException('resource_hierarchy_mismatch');
+    }
+  }
+
+  Future<void> registerProvider(
+    GatewayResourceKey resource,
+    String providerId, {
+    required String actorId,
+  }) async {
+    _validateActor(actorId);
+    if (!GatewayResourceKey._validId(providerId) ||
+        !resource.isEnvironment) {
+      throw const GatewayRegistryException('invalid_provider_binding');
+    }
+    await _requireActive(resource);
+    final existing = await _store.findProviderBinding(resource, providerId);
+    if (existing != null && existing.enabled) {
+      throw const GatewayRegistryException('provider_binding_exists');
+    }
+    await _store.putProviderBinding(
+      GatewayProviderBinding(
+        resource: resource,
+        providerId: providerId,
+        enabled: true,
+        revision: (existing?.revision ?? 0) + 1,
+      ),
+      actorId: actorId,
+    );
+  }
+
+  Future<void> validateProvider(
+    TarsiusScope scope,
+    String? providerId,
+  ) async {
+    await validateScope(scope);
+    if (providerId == null) return;
+    final binding = await _store.findProviderBinding(
+      GatewayResourceKey(
+        organizationId: scope.organizationId,
+        applicationId: scope.applicationId,
+        environmentId: scope.environmentId,
+      ),
+      providerId,
+    );
+    if (binding == null || !binding.enabled || binding.revision <= 0) {
+      throw const GatewayRegistryException('provider_not_registered_for_scope');
+    }
+  }
+
+  Future<GatewayResourceRecord> _requireActive(GatewayResourceKey key) async {
+    if (!key.isValid) {
+      throw const GatewayRegistryException('invalid_resource_key');
+    }
+    final record = await _store.findResource(key);
+    if (record == null ||
+        record.status != GatewayResourceStatus.active ||
+        record.revision <= 0) {
+      throw const GatewayRegistryException('resource_not_found_or_inactive');
+    }
+    return record;
+  }
+
+  static void _validateActor(String actorId) {
+    if (actorId.trim().isEmpty || actorId.length > 512) {
+      throw const GatewayRegistryException('invalid_actor_id');
+    }
+  }
+}
+
+/// Decorates the gateway provider resolver. A role grant alone is insufficient:
+/// the requested tenant path and optional provider binding must also be valid.
+class RegistryScopedProviderResolver implements ScopedProviderResolver {
+  RegistryScopedProviderResolver({
+    required GatewayResourceRegistry registry,
+    required ScopedProviderResolver delegate,
+  })  : _registry = registry,
+        _delegate = delegate;
+
+  final GatewayResourceRegistry _registry;
+  final ScopedProviderResolver _delegate;
+
+  @override
+  Future<MetricsProvider> metrics(TarsiusScope scope, String? providerId) async {
+    await _registry.validateProvider(scope, providerId);
+    return _delegate.metrics(scope, providerId);
+  }
+
+  @override
+  Future<LogsProvider> logs(TarsiusScope scope, String? providerId) async {
+    await _registry.validateProvider(scope, providerId);
+    return _delegate.logs(scope, providerId);
+  }
+
+  @override
+  Future<TracesProvider> traces(TarsiusScope scope, String? providerId) async {
+    await _registry.validateProvider(scope, providerId);
+    return _delegate.traces(scope, providerId);
+  }
+}
