@@ -92,6 +92,20 @@ A scope in the request is a selector. It is never an authorization claim.
 Unknown and unauthorized resources should not disclose whether a resource
 exists when that would create an enumeration risk.
 
+### Role-assignment hierarchy
+
+Tarsius role assignments are scoped by the same hierarchy as a query:
+organization → application → environment. A global assignment has all three
+scope fields absent. An organization assignment may omit application and
+environment; an application assignment must include its organization; and an
+environment assignment must include both its organization and application.
+Assignments that omit a required parent are malformed and do not authorize
+anything, including `canAnywhere` discovery checks. This intentionally fails
+closed for legacy application/environment assignments that were previously
+unanchored: migrate them by supplying the owning organization rather than
+relying on application IDs being globally unique. Server authorization must
+always evaluate the complete `TarsiusScope`, not `canAnywhere`.
+
 ## Failure model
 
 The client should be able to distinguish, without exposing provider secrets:
