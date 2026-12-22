@@ -1,0 +1,13 @@
+name: tarsius_gateway_directory
+description: Storage-neutral persistent principal directory and external identity-link lifecycle for the Tarsius gateway.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.5.0
+dependencies:
+  tarsius_core:
+    path: ../tarsius_core
+  tarsius_gateway:
+    path: ../tarsius_gateway
+dev_dependencies:
+  test: ^1.25.0
