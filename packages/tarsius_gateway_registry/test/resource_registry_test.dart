@@ -89,6 +89,31 @@ void main() {
     );
   });
 
+  test('provider binding requires an environment resource record', () async {
+    const malformedKey = GatewayResourceKey(
+      organizationId: 'org',
+      applicationId: 'app',
+      environmentId: 'prod',
+    );
+    store.resources[malformedKey] = const GatewayResourceRecord(
+      key: malformedKey,
+      kind: GatewayResourceKind.application,
+      status: GatewayResourceStatus.active,
+      revision: 1,
+    );
+    await expectLater(
+      registry.registerProvider(malformedKey, 'prometheus', actorId: 'admin'),
+      throwsA(
+        isA<GatewayRegistryException>().having(
+          (error) => error.code,
+          'code',
+          'invalid_provider_resource_kind',
+        ),
+      ),
+    );
+    expect(store.bindings, isEmpty);
+  });
+
   test('disabled ancestor invalidates descendant scope', () async {
     await registry.registerOrganization('org', actorId: 'admin');
     await registry.registerApplication('org', 'app', actorId: 'admin');
