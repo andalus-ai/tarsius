@@ -110,6 +110,13 @@ Implemented: dashboard-wide time range, panel menu (full screen, explore hand-of
 caption, refresh timestamp, labelled scope selectors, responsive navigation with alert badge, empty-dashboard
 prompt, persisted theme mode, provider editing.
 
+Explorers (second pass): per-series statistics table with show/hide and stable colours, CSV copy, log text
+filter, session query history, and an "Add to dashboard" flow that turns an explorer query into a panel through
+the editor (nothing is created until the editor is confirmed). The statistics and CSV logic live in
+`tarsius_core` (`seriesStats`, `seriesToCsv`) and are unit-tested; the widgets have widget tests. Remaining
+explorer gaps: query history is session-only and there are no saved queries; CSV is copy-to-clipboard only (no
+file download); traces have no detail/waterfall view; logs have no context expansion or live tail.
+
 Remaining: no golden or device-level visual tests; accessibility semantics exist for stat tiles only (charts,
 gauges and status badges still need labels and keyboard traversal review); the dashboard time range and
 explorer state are session-only; theme preference is per device, not per user; the panel menu's Explore action

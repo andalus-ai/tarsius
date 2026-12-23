@@ -17,3 +17,7 @@ dependencies:
     path: ../tarsius_dashboard
   tarsius_ui:
     path: ../tarsius_ui
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

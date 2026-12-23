@@ -15,6 +15,7 @@ export 'src/state/scope_state.dart';
 export 'src/state/ui_prefs_state.dart';
 export 'src/templates/default_dashboards.dart';
 export 'src/view/dashboard_view.dart';
+export 'src/view/metrics_explorer_view.dart';
 export 'src/view/refresh_controls.dart';
 export 'src/view/time_range_picker.dart';
 export 'src/view/scope_selector.dart';

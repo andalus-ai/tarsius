@@ -66,6 +66,13 @@ telemetry backends directly, so credentials never reach the client.
 - **Empty dashboards** offer "Add your first panel" (editors only); new dashboards no longer open blank.
 - **Theme:** system / light / dark toggle in the app bar, persisted by `tarsius_persistence`.
 - **Providers** can be edited (name, URL, token) after creation; a blank token keeps the saved one.
+- **Explorers lead somewhere:**
+  - *Metrics:* beside the chart, a sortable per-series table (last / min / max / avg). Clicking a row hides or
+    shows that series; the others keep their colours. **Copy CSV** puts the raw data on the clipboard.
+  - *Add to dashboard* (metrics, logs, traces; only for people who may edit dashboards): choose an existing or
+    new dashboard, adjust the panel in the editor with its live preview, then add it. Cancelling creates nothing.
+  - *Logs:* case-insensitive text filter over the line and its labels, next to the level filter.
+  - *Recent queries* menu per explorer (this session, newest first, no duplicates, last ten).
 - Fixed: the explorer window dropdown asserted on non-preset windows (for example a 30-minute panel).
 
 ## Authentication and access control
