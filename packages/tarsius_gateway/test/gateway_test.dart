@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:test/test.dart';
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_gateway/tarsius_gateway.dart';
-import 'package:tarsius_providers/tarsius_providers.dart';
 
 const scope = TarsiusScope(
   organizationId: 'org-a',
@@ -60,17 +59,17 @@ class FakeAudit implements GatewayAuditSink {
 }
 
 Principal principalFor(TarsiusScope allowedScope) => Principal(
-  id: 'user-1',
-  displayName: 'Test User',
-  assignments: [
-    RoleAssignment(
-      roleId: 'viewer',
-      organizationId: allowedScope.organizationId,
-      applicationId: allowedScope.applicationId,
-      environmentId: allowedScope.environmentId,
-    ),
-  ],
-);
+      id: 'user-1',
+      displayName: 'Test User',
+      assignments: [
+        RoleAssignment(
+          roleId: 'viewer',
+          organizationId: allowedScope.organizationId,
+          applicationId: allowedScope.applicationId,
+          environmentId: allowedScope.environmentId,
+        ),
+      ],
+    );
 
 void main() {
   late FakeResolver resolver;

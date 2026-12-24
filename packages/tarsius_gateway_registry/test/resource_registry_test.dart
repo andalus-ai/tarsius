@@ -20,16 +20,17 @@ class MemoryResourceStore implements GatewayResourceStore {
   }
 
   @override
-  Future<void> setResourceStatus(GatewayResourceKey key,
-      GatewayResourceStatus status, {required String actorId}) async {
+  Future<void> setResourceStatus(
+      GatewayResourceKey key, GatewayResourceStatus status,
+      {required String actorId}) async {
     final old = resources[key]!;
     resources[key] = GatewayResourceRecord(
-      key: key, kind: old.kind, status: status, revision: old.revision + 1);
+        key: key, kind: old.kind, status: status, revision: old.revision + 1);
   }
 
   @override
   Future<GatewayProviderBinding?> findProviderBinding(
-      GatewayResourceKey resource, String providerId) async =>
+          GatewayResourceKey resource, String providerId) async =>
       bindings[_bindingKey(resource, providerId)];
 
   @override
@@ -78,10 +79,10 @@ void main() {
     await registry.registerApplication('org', 'app', actorId: 'admin');
     await registry.registerEnvironment('org', 'app', 'prod', actorId: 'admin');
     const key = GatewayResourceKey(
-      organizationId: 'org', applicationId: 'app', environmentId: 'prod');
+        organizationId: 'org', applicationId: 'app', environmentId: 'prod');
     await registry.registerProvider(key, 'prometheus', actorId: 'admin');
     final scope = TarsiusScope(
-      organizationId: 'org', applicationId: 'app', environmentId: 'prod');
+        organizationId: 'org', applicationId: 'app', environmentId: 'prod');
     await registry.validateProvider(scope, 'prometheus');
     await expectLater(
       registry.validateProvider(scope, 'loki'),
@@ -124,7 +125,7 @@ void main() {
       actorId: 'admin',
     );
     final scope = TarsiusScope(
-      organizationId: 'org', applicationId: 'app', environmentId: 'prod');
+        organizationId: 'org', applicationId: 'app', environmentId: 'prod');
     await expectLater(
       registry.validateScope(scope),
       throwsA(isA<GatewayRegistryException>()),
