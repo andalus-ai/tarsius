@@ -121,6 +121,25 @@ from the repository); `tenun` is pinned to `ref: main`, so builds are not reprod
 is for `tenun` to declare `tenun_core` with the same git source, which removes the need for overrides; analyze and
 test jobs have still not been observed passing.
 
+CI run evidence (GitHub Actions, inspected 2026-12-23): the runs now execute, and the remaining failures are
+reproducible with the analyzer rather than environmental.
+
+- **Resolved upstream:** `flutter pub get` no longer fails for packages that depend on `tarsius_ui` (the `tenun`
+  git/hosted conflict); the `dependency_overrides` block is present where needed.
+- **Fixed in this change (found by running `dart analyze`, not visible from CI step names):** six calls in
+  `tarsius_core/test/rbac_test.dart` passed `scope` positionally to `can(permission, {scope})`, so that test file
+  did not compile; `tarsius_gateway_directory/test/principal_directory_test.dart` declared
+  `const now = DateTime.utc(...)` (not a const constructor), so it did not compile; unused imports in
+  `tarsius_gateway/test/gateway_test.dart` and `tarsius_gateway_registry/lib/src/resource_registry.dart` are
+  analyzer warnings, which fail `dart analyze`.
+- **Fixed in this change:** ten packages' `analysis_options.yaml` include `package:flutter_lints/flutter.yaml`
+  but did not declare it, which is an `include_file_not_found` warning and fails both analyzers; format drift in
+  dashboard, gateway, gateway_directory and gateway_registry.
+- **Still open:** `flutter analyze` results for dashboard, embed and Alhambra cannot be reproduced without the
+  Flutter SDK (infos are fatal by default in `flutter analyze`, and `flutter_lints` will surface new ones); the
+  `Test OIDC JWKS authenticator` step in the gateway workflow fails for a reason that is not visible without the job
+  log; formatting drift will recur until a pre-commit or CI-side formatter is adopted.
+
 ### N. Console UX — implemented, tests written but not executed in the authoring environment
 Implemented: dashboard-wide time range, panel menu (full screen, explore hand-off, copy query), stat trend
 caption, refresh timestamp, labelled scope selectors, responsive navigation with alert badge, empty-dashboard

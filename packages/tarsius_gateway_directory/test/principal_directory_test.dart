@@ -4,7 +4,7 @@ import 'package:tarsius_gateway_directory/tarsius_gateway_directory.dart';
 
 const issuer = 'https://identity.example.com';
 const subject = 'user-123';
-const now = DateTime.utc(2026, 12, 22, 12);
+final now = DateTime.utc(2026, 12, 22, 12);
 
 class FakeDirectoryStore implements GatewayDirectoryStore {
   final identities = <String, String>{};
@@ -14,7 +14,8 @@ class FakeDirectoryStore implements GatewayDirectoryStore {
 
   String _key(String issuer, String subject) => '$issuer|$subject';
 
-  void seed(Principal principal, {DirectoryPrincipalStatus status = DirectoryPrincipalStatus.active}) {
+  void seed(Principal principal,
+      {DirectoryPrincipalStatus status = DirectoryPrincipalStatus.active}) {
     principals[principal.id] = DirectoryPrincipalRecord(
       principal: principal,
       status: status,
@@ -113,11 +114,12 @@ Principal principal({
       environmentId: 'prod',
     ),
   ],
-}) => Principal(
-  id: id,
-  displayName: 'Test Principal',
-  assignments: assignments,
-);
+}) =>
+    Principal(
+      id: id,
+      displayName: 'Test Principal',
+      assignments: assignments,
+    );
 
 void main() {
   late FakeDirectoryStore store;
@@ -132,7 +134,8 @@ void main() {
     );
   });
 
-  test('resolves exact issuer and subject to current Tarsius principal', () async {
+  test('resolves exact issuer and subject to current Tarsius principal',
+      () async {
     await directory.linkIdentity(
       issuer: issuer,
       subject: subject,
@@ -181,7 +184,8 @@ void main() {
         status: status,
         actorId: 'admin-1',
       );
-      final resolved = await directory.resolve(issuer: issuer, subject: subject);
+      final resolved =
+          await directory.resolve(issuer: issuer, subject: subject);
       if (status == DirectoryPrincipalStatus.active) {
         expect(resolved, isNotNull);
       } else {
@@ -258,7 +262,8 @@ void main() {
         ],
         actorId: 'admin-1',
       ),
-      throwsA(isA<GatewayDirectoryException>().having((e) => e.code, 'code', 'invalid_role_assignment')),
+      throwsA(isA<GatewayDirectoryException>()
+          .having((e) => e.code, 'code', 'invalid_role_assignment')),
     );
     await expectLater(
       directory.replaceAssignments(
@@ -281,7 +286,8 @@ void main() {
         assignments: const [grant, grant],
         actorId: 'admin-1',
       ),
-      throwsA(isA<GatewayDirectoryException>().having((e) => e.code, 'code', 'duplicate_role_assignment')),
+      throwsA(isA<GatewayDirectoryException>()
+          .having((e) => e.code, 'code', 'duplicate_role_assignment')),
     );
     expect(store.mutations, isEmpty);
   });

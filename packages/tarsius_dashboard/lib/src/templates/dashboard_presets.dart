@@ -48,7 +48,8 @@ class DashboardPresetCatalog {
             height: 110,
             query: QuerySpec(
               kind: SignalKind.metrics,
-              expression: 'up{application="{{application}}",environment="{{environment}}"}',
+              expression:
+                  'up{application="{{application}}",environment="{{environment}}"}',
               window: Duration(minutes: 10),
             ),
           ),
@@ -59,7 +60,8 @@ class DashboardPresetCatalog {
             unit: 'req/s',
             query: QuerySpec(
               kind: SignalKind.metrics,
-              expression: 'sum(rate(http_server_request_duration_seconds_count{application="{{application}}",environment="{{environment}}"}[5m]))',
+              expression:
+                  'sum(rate(http_server_request_duration_seconds_count{application="{{application}}",environment="{{environment}}"}[5m]))',
             ),
           ),
           PanelDefinition(
@@ -69,7 +71,8 @@ class DashboardPresetCatalog {
             unit: 's',
             query: QuerySpec(
               kind: SignalKind.metrics,
-              expression: 'histogram_quantile(0.95, sum(rate(http_server_request_duration_seconds_bucket{application="{{application}}",environment="{{environment}}"}[5m])) by (le))',
+              expression:
+                  'histogram_quantile(0.95, sum(rate(http_server_request_duration_seconds_bucket{application="{{application}}",environment="{{environment}}"}[5m])) by (le))',
             ),
           ),
           PanelDefinition(
@@ -81,7 +84,8 @@ class DashboardPresetCatalog {
             errorAt: 6,
             query: QuerySpec(
               kind: SignalKind.metrics,
-              expression: 'sum(rate(http_server_errors_total{application="{{application}}",environment="{{environment}}"}[5m]))',
+              expression:
+                  'sum(rate(http_server_errors_total{application="{{application}}",environment="{{environment}}"}[5m]))',
               window: Duration(minutes: 15),
             ),
           ),
@@ -104,7 +108,8 @@ class DashboardPresetCatalog {
             type: PanelType.stat,
             query: QuerySpec(
               kind: SignalKind.metrics,
-              expression: 'count(workflow.execution.completed{application="{{application}}",environment="{{environment}}"})',
+              expression:
+                  'count(workflow.execution.completed{application="{{application}}",environment="{{environment}}"})',
               window: Duration(minutes: 60),
             ),
           ),
@@ -116,7 +121,8 @@ class DashboardPresetCatalog {
             errorAt: 5,
             query: QuerySpec(
               kind: SignalKind.metrics,
-              expression: 'count(workflow.execution.completed{application="{{application}}",environment="{{environment}}",status=failed})',
+              expression:
+                  'count(workflow.execution.completed{application="{{application}}",environment="{{environment}}",status=failed})',
               window: Duration(minutes: 60),
             ),
           ),
@@ -128,7 +134,8 @@ class DashboardPresetCatalog {
             height: 320,
             query: QuerySpec(
               kind: SignalKind.metrics,
-              expression: 'workflow.execution.completed{application="{{application}}",environment="{{environment}}"}',
+              expression:
+                  'workflow.execution.completed{application="{{application}}",environment="{{environment}}"}',
               window: Duration(minutes: 60),
               limit: 50,
             ),
@@ -152,7 +159,8 @@ class DashboardPresetCatalog {
             type: PanelType.timeSeries,
             query: QuerySpec(
               kind: SignalKind.metrics,
-              expression: 'rate(workflow.execution.completed{application="{{application}}",environment="{{environment}}"})',
+              expression:
+                  'rate(workflow.execution.completed{application="{{application}}",environment="{{environment}}"})',
             ),
           ),
           PanelDefinition(
@@ -164,7 +172,8 @@ class DashboardPresetCatalog {
             max: 1,
             query: QuerySpec(
               kind: SignalKind.metrics,
-              expression: 'ratio(workflow.execution.completed{status=failed,application="{{application}}",environment="{{environment}}"})',
+              expression:
+                  'ratio(workflow.execution.completed{status=failed,application="{{application}}",environment="{{environment}}"})',
             ),
           ),
           PanelDefinition(
@@ -174,7 +183,8 @@ class DashboardPresetCatalog {
             unit: 'ms',
             query: QuerySpec(
               kind: SignalKind.metrics,
-              expression: 'avg(workflow.execution.completed{application="{{application}}",environment="{{environment}}"} @durationMs)',
+              expression:
+                  'avg(workflow.execution.completed{application="{{application}}",environment="{{environment}}"} @durationMs)',
             ),
           ),
           PanelDefinition(
@@ -185,7 +195,8 @@ class DashboardPresetCatalog {
             height: 300,
             query: QuerySpec(
               kind: SignalKind.logs,
-              expression: '{application="{{application}}",environment="{{environment}}"}',
+              expression:
+                  '{application="{{application}}",environment="{{environment}}"}',
               window: Duration(minutes: 30),
               limit: 50,
             ),
@@ -201,7 +212,8 @@ class DashboardPresetCatalog {
       dashboard: DashboardDefinition(
         id: 'preset-incident-investigation',
         name: 'Incident investigation',
-        description: 'Correlate service errors with logs and distributed traces.',
+        description:
+            'Correlate service errors with logs and distributed traces.',
         panels: [
           PanelDefinition(
             id: 'error-rate',
@@ -210,7 +222,8 @@ class DashboardPresetCatalog {
             unit: 'err/s',
             query: QuerySpec(
               kind: SignalKind.metrics,
-              expression: 'sum(rate(http_server_errors_total{application="{{application}}",environment="{{environment}}"}[5m]))',
+              expression:
+                  'sum(rate(http_server_errors_total{application="{{application}}",environment="{{environment}}"}[5m]))',
             ),
           ),
           PanelDefinition(
@@ -221,7 +234,8 @@ class DashboardPresetCatalog {
             height: 320,
             query: QuerySpec(
               kind: SignalKind.logs,
-              expression: '{application="{{application}}",environment="{{environment}}"}',
+              expression:
+                  '{application="{{application}}",environment="{{environment}}"}',
               window: Duration(minutes: 30),
               limit: 100,
             ),

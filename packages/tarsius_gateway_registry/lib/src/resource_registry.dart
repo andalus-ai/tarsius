@@ -1,6 +1,5 @@
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_gateway/tarsius_gateway.dart';
-import 'package:tarsius_providers/tarsius_providers.dart';
 
 enum GatewayResourceKind { organization, application, environment }
 
@@ -75,7 +74,8 @@ class GatewayProviderBinding {
 /// snapshot; mutations and audit/outbox records must commit atomically.
 abstract interface class GatewayResourceStore {
   Future<GatewayResourceRecord?> findResource(GatewayResourceKey key);
-  Future<void> putResource(GatewayResourceRecord record, {required String actorId});
+  Future<void> putResource(GatewayResourceRecord record,
+      {required String actorId});
   Future<void> setResourceStatus(
     GatewayResourceKey key,
     GatewayResourceStatus status, {
@@ -241,8 +241,7 @@ class GatewayResourceRegistry {
     required String actorId,
   }) async {
     _validateActor(actorId);
-    if (!GatewayResourceKey._validId(providerId) ||
-        !resource.isEnvironment) {
+    if (!GatewayResourceKey._validId(providerId) || !resource.isEnvironment) {
       throw const GatewayRegistryException('invalid_provider_binding');
     }
     final environment = await _requireActive(resource);
@@ -316,7 +315,8 @@ class RegistryScopedProviderResolver implements ScopedProviderResolver {
   final ScopedProviderResolver _delegate;
 
   @override
-  Future<MetricsProvider> metrics(TarsiusScope scope, String? providerId) async {
+  Future<MetricsProvider> metrics(
+      TarsiusScope scope, String? providerId) async {
     await _registry.validateProvider(scope, providerId);
     return _delegate.metrics(scope, providerId);
   }
