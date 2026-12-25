@@ -20,6 +20,9 @@ storage-neutral.
 - Enforce unique constraints on both canonical keys.
 - Enforce parent foreign keys: application → organization and environment →
   application (which itself belongs to the organization).
+- Child creation must verify the parent is active in the same transaction as
+  the insert; a service-level parent read followed by an insert is not enough
+  to prevent a concurrent parent disable/delete.
 - A deleted resource key is terminal and cannot be silently re-created.
 - A provider binding is valid only for one exact environment; never inherit it
   across organizations, applications, or environments.
@@ -88,13 +91,15 @@ A concrete adapter must prove:
 2. Two updates from the same expected revision yield exactly one success.
 3. A stale resource or provider-binding revision leaves stored state unchanged.
 4. Successful revisions increase monotonically and are never reused.
-5. The resource mutation and audit/outbox row commit or roll back together.
-6. Duplicate outbox delivery is harmless to consumers.
-7. Parent foreign keys and exact tenant/provider binding constraints hold.
-8. Deleted resource IDs cannot be reactivated or silently reused.
-9. A committed disable/delete is visible to every gateway replica within the
-   documented revocation bound.
-10. Store failure never turns an authorization lookup into an allow decision.
+5. Child creation racing with parent disable/delete cannot create an active
+   orphan beneath an inactive parent.
+6. The resource mutation and audit/outbox row commit or roll back together.
+7. Duplicate outbox delivery is harmless to consumers.
+8. Parent foreign keys and exact tenant/provider binding constraints hold.
+9. Deleted resource IDs cannot be reactivated or silently reused.
+10. A committed disable/delete is visible to every gateway replica within the
+    documented revocation bound.
+11. Store failure never turns an authorization lookup into an allow decision.
 
 ## Delivery boundary
 
