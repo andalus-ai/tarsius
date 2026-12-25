@@ -67,6 +67,16 @@ including exact issuer/subject linking, active-account checks, current
 hierarchical grants, and documented revocation propagation. The SPI and
 contract do not constitute a durable production adapter.
 
+### Concrete provider cancellation adapters
+
+The Prometheus, Loki and Tempo HTTP providers support per-request aborts when
+wrapped with `GatewayPrometheusProviderAdapter`, `GatewayLokiProviderAdapter`,
+or `GatewayTempoProviderAdapter` from the gateway package. Use these wrappers
+in `ScopedProviderResolver` to carry the gateway deadline and cancellation
+signal through to `http.AbortableRequest`. The provider package does not depend
+on the gateway package. See the [HTTP cancellation contract](../../docs/architecture/gateway-provider-http-cancellation.md)
+for transport requirements and limitations.
+
 ## Integration sequence
 
 1. Choose `OAuth2IntrospectionAuthenticator` for opaque tokens or online
