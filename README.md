@@ -133,6 +133,8 @@ production persistence adapter is included.
 See [Authorized Monitoring Query Boundary](docs/architecture/authorized-monitoring-query-boundary.md), [Gateway Resource Store Contract](docs/architecture/gateway-resource-store-contract.md), and [Gateway Execution Authorization Checkpoint](docs/architecture/gateway-execution-authorization-checkpoint.md)
 for integration and security constraints.
 
+The gateway also exposes an optional per-query execution context for cooperative provider cancellation and deadlines. Providers can opt in per signal; legacy adapters remain compatible but cannot be forcibly cancelled. See [Gateway Provider Execution Context](docs/architecture/gateway-provider-execution-context.md).
+
 ## Dashboard editor
 `tarsius_editor` edits user dashboards in place (edit/toggle in the Dashboards toolbar): add a panel (type picker →
 editor dialog with **live preview** running the real query), edit, move earlier/later, duplicate, delete,
