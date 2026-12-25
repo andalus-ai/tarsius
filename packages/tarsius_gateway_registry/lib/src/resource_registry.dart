@@ -392,11 +392,31 @@ class GatewayResourceRegistry {
 /// kind. Invalid or stale grants are ignored; another independently valid
 /// matching grant may still authorize the request. Global grants remain
 /// platform-wide and do not require a tenant resource anchor.
-class RegistryGatewayAuthorizationGuard implements GatewayAuthorizationGuard {
+class RegistryGatewayAuthorizationGuard implements GatewayAuthorizationGuard, GatewayExecutionAuthorizationGuard {
   RegistryGatewayAuthorizationGuard({required GatewayResourceRegistry registry})
       : _registry = registry;
 
   final GatewayResourceRegistry _registry;
+
+  @override
+  Future<bool> isAuthorizedForExecution({
+    required Principal principal,
+    required Permission permission,
+    required TarsiusScope scope,
+    required String? providerId,
+  }) async {
+    // Revalidate both the grant anchors and the requested target/provider
+    // binding after provider resolution, immediately before query dispatch.
+    if (!await isAuthorized(
+      principal: principal,
+      permission: permission,
+      scope: scope,
+    )) {
+      return false;
+    }
+    await _registry.validateProvider(scope, providerId);
+    return true;
+  }
 
   @override
   Future<bool> isAuthorized({

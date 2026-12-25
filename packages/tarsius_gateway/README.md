@@ -24,6 +24,25 @@ and traces; validates scope shape, time ranges, query sizes, limits and metric
 step; applies per-principal in-process concurrency limits and upstream
 timeouts; and emits audit records on authorized query execution attempts.
 
+### Provider cancellation and deadlines
+
+Each query may receive an optional `Stream<void>` cancellation signal from
+its host. The gateway creates a `GatewayExecutionContext` with a deadline,
+remaining-time accessor, cancellation stream, and `throwIfCancelled()` helper.
+Providers can opt into cooperative cancellation by implementing
+`CancellableMetricsProvider`, `CancellableLogsProvider`, or
+`CancellableTracesProvider` and honoring both the cancellation signal and
+the deadline. The gateway signals cancellation when the caller cancels or the
+request timeout expires, and stops waiting for the provider result.
+
+Existing providers remain compatible and continue through their original
+query methods. See the [provider execution context contract](../../docs/architecture/gateway-provider-execution-context.md) for adapter requirements and guarantees. They cannot be forcibly stopped by this SPI: cancellation only
+reaches providers that implement the optional capability. HTTP framework
+adapters may bridge a disconnect signal when the framework exposes one; this
+package does not assume that Shelf can observe a disconnect after the request
+body has been consumed. Hosts must not claim upstream cancellation for legacy
+providers.
+
 The optional `tarsius_gateway_shelf` package provides a Shelf HTTP binding for the versioned routes used by `tarsius_http_client`. It handles bounded JSON parsing, bearer-header extraction, normalized response serialization, and safe status mapping while keeping Shelf out of this package's dependencies. See `../tarsius_gateway_shelf/README.md` for mounting guidance.
 
 This is an application service, not a complete HTTP server. Optional adapters

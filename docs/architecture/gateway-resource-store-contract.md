@@ -84,12 +84,15 @@ atomic read primitive is required. Missing ancestors remain explicit nulls;
 the registry fails closed.
 
 This makes each individual grant-anchor or target-scope validation internally
-consistent. The authorization guard and provider resolver may still perform
-separate snapshot calls, so a revocation can commit between those checks or
-after provider resolution. The current contract does not cancel an in-flight
-query that was already authorized. Deployments must document that boundary;
-cancellation/leases and a cross-check spanning authorization through provider
-execution require a later protocol.
+consistent. G6.6 adds a final execution checkpoint: after provider resolution,
+the gateway revalidates the grant anchors and exact provider binding immediately
+before dispatching the upstream query. The checkpoint uses fresh authoritative
+reads and fails closed on denial, timeout, or store failure. It narrows the
+revocation race window but is not a lease, transaction spanning the provider
+call, or cancellation mechanism. A revocation can still commit after the
+checkpoint or while an upstream request is running; already-dispatched work is
+not cancelled. Deployments must document that boundary and use provider-side
+cancellation/short deadlines if they require stronger in-flight guarantees.
 
 ## Required adapter conformance tests
 

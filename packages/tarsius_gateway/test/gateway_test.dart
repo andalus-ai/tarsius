@@ -52,10 +52,99 @@ class FakeResolver implements ScopedProviderResolver {
       throw UnimplementedError();
 }
 
+
+class _EventResolver implements ScopedProviderResolver {
+  _EventResolver(this.events);
+  final List<String> events;
+  @override
+  Future<MetricsProvider> metrics(TarsiusScope scope, String? providerId) async {
+    events.add('provider-resolved');
+    return _EventMetrics(events);
+  }
+  @override
+  Future<LogsProvider> logs(TarsiusScope scope, String? providerId) =>
+      throw UnimplementedError();
+  @override
+  Future<TracesProvider> traces(TarsiusScope scope, String? providerId) =>
+      throw UnimplementedError();
+}
+
+class _EventMetrics implements MetricsProvider {
+  _EventMetrics(this.events);
+  final List<String> events;
+  @override
+  Future<MetricsResult> queryMetrics(MetricsQuery query) async {
+    events.add('provider-query');
+    return const MetricsResult(series: []);
+  }
+}
+
+
+class _CancellableResolver implements ScopedProviderResolver {
+  _CancellableResolver(this.provider);
+  final _CancellableMetrics provider;
+  @override
+  Future<MetricsProvider> metrics(
+    TarsiusScope scope,
+    String? providerId,
+  ) async => provider;
+  @override
+  Future<LogsProvider> logs(TarsiusScope scope, String? providerId) =>
+      throw UnimplementedError();
+  @override
+  Future<TracesProvider> traces(TarsiusScope scope, String? providerId) =>
+      throw UnimplementedError();
+}
+
+class _CancellableMetrics implements CancellableMetricsProvider {
+  final started = Completer<void>();
+  final cancelled = Completer<void>();
+  @override
+  Future<MetricsResult> queryMetrics(MetricsQuery query) async =>
+      const MetricsResult(series: []);
+  @override
+  Future<MetricsResult> queryMetricsWithContext(
+    MetricsQuery query,
+    GatewayExecutionContext context,
+  ) async {
+    started.complete();
+    await context.whenCancelled;
+    cancelled.complete();
+    throw const GatewayException('query_cancelled', 499);
+  }
+}
+
 class FakeAudit implements GatewayAuditSink {
   final records = <GatewayAuditRecord>[];
   @override
   Future<void> record(GatewayAuditRecord record) async => records.add(record);
+}
+
+
+class CheckpointGuard
+    implements GatewayAuthorizationGuard, GatewayExecutionAuthorizationGuard {
+  CheckpointGuard(this.events);
+  final List<String> events;
+  @override
+  Future<bool> isAuthorized({
+    required Principal principal,
+    required Permission permission,
+    required TarsiusScope scope,
+  }) async {
+    events.add('initial-authorization');
+    return true;
+  }
+
+  @override
+  Future<bool> isAuthorizedForExecution({
+    required Principal principal,
+    required Permission permission,
+    required TarsiusScope scope,
+    required String? providerId,
+  }) async {
+    events.add('execution-checkpoint');
+    return true;
+  }
 }
 
 Principal principalFor(TarsiusScope allowedScope) => Principal(
@@ -86,6 +175,117 @@ void main() {
       clock: () => now,
     );
   });
+
+
+  test('rechecks authorization after provider resolution before dispatch', () async {
+    final events = <String>[];
+    final guardedGateway = MonitoringQueryGateway(
+      authenticator: FakeAuthenticator(principalFor(scope)),
+      providers: _EventResolver(events),
+      audit: audit,
+      authorizationGuard: CheckpointGuard(events),
+      clock: () => now,
+    );
+
+    await guardedGateway.queryMetrics(
+      bearerToken: 'valid',
+      scope: scope,
+      providerId: 'prom-primary',
+      query: MetricsQuery(
+        expression: 'up',
+        range: queryRange,
+        step: const Duration(seconds: 15),
+      ),
+    );
+
+    expect(events, [
+      'initial-authorization',
+      'provider-resolved',
+      'execution-checkpoint',
+      'provider-query',
+    ]);
+  });
+
+
+  test('propagates caller cancellation to an opted-in provider', () async {
+    final provider = _CancellableMetrics();
+    final cancellation = StreamController<void>();
+    final guardedGateway = MonitoringQueryGateway(
+      authenticator: FakeAuthenticator(principalFor(scope)),
+      providers: _CancellableResolver(provider),
+      audit: audit,
+      clock: () => DateTime.now().toUtc(),
+    );
+
+    final request = guardedGateway.queryMetrics(
+      bearerToken: 'valid',
+      scope: scope,
+      cancellation: cancellation.stream,
+      query: MetricsQuery(
+        expression: 'up',
+        range: TimeRange(
+          from: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+          to: DateTime.now().toUtc(),
+        ),
+        step: const Duration(seconds: 15),
+      ),
+    );
+    await provider.started.future;
+    cancellation.add(null);
+
+    await expectLater(
+      request,
+      throwsA(
+        isA<GatewayException>().having(
+          (e) => e.code,
+          'code',
+          'query_cancelled',
+        ),
+      ),
+    );
+    await provider.cancelled.future;
+    await cancellation.close();
+  });
+
+
+  test(
+    'signals provider cancellation when the gateway deadline expires',
+    () async {
+      final provider = _CancellableMetrics();
+      final guardedGateway = MonitoringQueryGateway(
+        authenticator: FakeAuthenticator(principalFor(scope)),
+        providers: _CancellableResolver(provider),
+        audit: audit,
+        policy: const GatewayPolicy(
+          requestTimeout: Duration(milliseconds: 30),
+        ),
+        clock: () => DateTime.now().toUtc(),
+      );
+
+      await expectLater(
+        guardedGateway.queryMetrics(
+          bearerToken: 'valid',
+          scope: scope,
+          query: MetricsQuery(
+            expression: 'up',
+            range: TimeRange(
+              from: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+              to: DateTime.now().toUtc(),
+            ),
+            step: const Duration(seconds: 15),
+          ),
+        ),
+        throwsA(
+          isA<GatewayException>().having(
+            (e) => e.code,
+            'code',
+            'upstream_timeout',
+          ),
+        ),
+      );
+      await provider.cancelled.future;
+    },
+  );
 
   test('rejects missing and invalid bearer tokens', () async {
     await expectLater(
