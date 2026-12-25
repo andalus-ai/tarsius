@@ -13,6 +13,7 @@ on:
       - 'packages/tarsius_gateway_shelf/**'
       - 'packages/tarsius_http_client/**'
       - '.github/workflows/tarsius-gateway-http.yml'
+      - 'tools/ci/**'
   push:
     branches: [main]
     paths:
@@ -26,6 +27,7 @@ on:
       - 'packages/tarsius_gateway_shelf/**'
       - 'packages/tarsius_http_client/**'
       - '.github/workflows/tarsius-gateway-http.yml'
+      - 'tools/ci/**'
   workflow_dispatch:
 
 jobs:
@@ -40,34 +42,34 @@ jobs:
         working-directory: packages/tarsius_gateway
         run: |
           dart pub get
-          dart test
+          bash "$GITHUB_WORKSPACE/tools/ci/test.sh" dart
       - name: Test OAuth introspection adapter
         working-directory: packages/tarsius_gateway_oauth
         run: |
           dart pub get
-          dart test
+          bash "$GITHUB_WORKSPACE/tools/ci/test.sh" dart
       - name: Test OIDC JWKS authenticator
         working-directory: packages/tarsius_gateway_oidc
         run: |
           dart pub get
-          dart test
+          bash "$GITHUB_WORKSPACE/tools/ci/test.sh" dart
       - name: Test persistent principal directory
         working-directory: packages/tarsius_gateway_directory
         run: |
           dart pub get
-          dart test
+          bash "$GITHUB_WORKSPACE/tools/ci/test.sh" dart
       - name: Test tenant resource registry
         working-directory: packages/tarsius_gateway_registry
         run: |
           dart pub get
-          dart test
+          bash "$GITHUB_WORKSPACE/tools/ci/test.sh" dart
       - name: Test Shelf HTTP binding
         working-directory: packages/tarsius_gateway_shelf
         run: |
           dart pub get
-          dart test
+          bash "$GITHUB_WORKSPACE/tools/ci/test.sh" dart
       - name: Test HTTP client contract
         working-directory: packages/tarsius_http_client
         run: |
           dart pub get
-          dart test
+          bash "$GITHUB_WORKSPACE/tools/ci/test.sh" dart
