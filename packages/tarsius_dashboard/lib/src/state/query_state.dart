@@ -1,5 +1,4 @@
 import 'package:tarsius_core/tarsius_core.dart';
-import 'package:tarsius_providers/tarsius_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'access_state.dart';
