@@ -36,7 +36,7 @@ the deadline. The gateway signals cancellation when the caller cancels or the
 request timeout expires, and stops waiting for the provider result.
 
 Existing providers remain compatible and continue through their original
-query methods. They cannot be forcibly stopped by this SPI: cancellation only
+query methods. See the [provider execution context contract](../../docs/architecture/gateway-provider-execution-context.md) for adapter requirements and guarantees. They cannot be forcibly stopped by this SPI: cancellation only
 reaches providers that implement the optional capability. HTTP framework
 adapters may bridge a disconnect signal when the framework exposes one; this
 package does not assume that Shelf can observe a disconnect after the request
