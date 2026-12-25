@@ -48,9 +48,13 @@ abstract interface class GatewayExecutionAuthorizationGuard {
 /// cooperative cancellation. A provider should stop work when [cancellation]
 /// emits or when [deadline] is reached, and release any acquired resources.
 class GatewayExecutionContext {
-  GatewayExecutionContext._(this.deadline);
+  GatewayExecutionContext._(this.deadline, this._clock);
 
   final DateTime deadline;
+  final DateTime Function() _clock;
+  Duration get remaining => deadline.difference(_clock().toUtc()).isNegative
+      ? Duration.zero
+      : deadline.difference(_clock().toUtc());
   final StreamController<void> _cancellation = StreamController<void>.broadcast();
   final Completer<void> _cancelled = Completer<void>();
   bool _isCancelled = false;
@@ -61,7 +65,7 @@ class GatewayExecutionContext {
 
   /// Throws when cancellation has already been requested or the deadline passed.
   void throwIfCancelled() {
-    if (_isCancelled) {
+    if (_isCancelled || !_clock().toUtc().isBefore(deadline)) {
       throw const GatewayException('query_cancelled', 499);
     }
   }
@@ -304,6 +308,7 @@ class MonitoringQueryGateway {
     String? reason;
     final context = GatewayExecutionContext._(
       started.add(_policy.requestTimeout),
+      _clock,
     );
     final cancellationSubscription = cancellation?.listen((_) => context._cancel());
     try {
@@ -326,6 +331,7 @@ class MonitoringQueryGateway {
           throw const GatewayException('forbidden', 403);
         }
       }
+      context.throwIfCancelled();
       final result = await _limiter.run(
         principal.id,
         () => Future.any<T>([
