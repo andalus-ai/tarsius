@@ -2,6 +2,7 @@ import 'package:tarsius_core/tarsius_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../templates/default_dashboards.dart';
+import '../templates/dashboard_presets.dart';
 import 'extension_state.dart';
 import 'scope_state.dart';
 
@@ -17,6 +18,26 @@ class UserDashboardsNotifier extends Notifier<List<DashboardDefinition>> {
   void upsert(DashboardDefinition d) {
     final i = state.indexWhere((e) => e.id == d.id);
     state = i < 0 ? [...state, d] : ([...state]..[i] = d);
+  }
+
+  /// Installs a catalog preset once; repeat installs preserve user edits.
+  DashboardDefinition installPreset(String presetId) {
+    final preset = DashboardPresetCatalog.byId(presetId);
+    if (preset == null) {
+      throw ArgumentError.value(presetId, 'presetId', 'Unknown dashboard preset');
+    }
+    final dashboardId = preset.dashboard.id;
+    for (final dashboard in state) {
+      if (dashboard.id == dashboardId) return dashboard;
+    }
+    final dashboard = DashboardPresetCatalog.instantiate(presetId);
+    upsert(dashboard);
+    return dashboard;
+  }
+
+  bool isPresetInstalled(String presetId) {
+    final preset = DashboardPresetCatalog.byId(presetId);
+    return preset != null && state.any((d) => d.id == preset.dashboard.id);
   }
 
   void remove(String id) => state = state.where((d) => d.id != id).toList();

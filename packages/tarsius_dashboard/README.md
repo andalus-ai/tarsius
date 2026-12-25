@@ -25,9 +25,11 @@ ref.read(userDashboardsProvider.notifier).upsert(dashboard);
 ```
 
 The catalog remains available in every deployment profile. It does not seed
-synthetic data or depend on demo mode. Hosts should ensure their configured
-providers support the selected signal kinds and metric names; unsupported
-queries are reported by the normal panel query path.
+synthetic data or depend on demo mode. The console provides a preview and
+idempotent installation flow. Reinstalling an already installed preset returns
+the existing dashboard unchanged, preserving user edits. Hosts should ensure
+their configured providers support the selected signal kinds and metric names;
+unsupported queries are reported by the normal panel query path.
 
 ## State and extension points
 
