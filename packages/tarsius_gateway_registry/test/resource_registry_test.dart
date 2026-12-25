@@ -131,4 +131,98 @@ void main() {
       throwsA(isA<GatewayRegistryException>()),
     );
   });
+  test('resource-scoped grant requires its organization to remain active', () async {
+    await registry.registerOrganization('org-a', actorId: 'admin');
+    await registry.registerApplication('org-a', 'app', actorId: 'admin');
+    await registry.registerEnvironment('org-a', 'app', 'prod', actorId: 'admin');
+    final guard = RegistryGatewayAuthorizationGuard(registry: registry);
+    final principal = Principal(
+      id: 'user-1',
+      displayName: 'User',
+      assignments: const [
+        RoleAssignment(roleId: 'viewer', organizationId: 'org-a'),
+      ],
+    );
+    const scope = TarsiusScope(
+      organizationId: 'org-a', applicationId: 'app', environmentId: 'prod');
+    expect(
+      await guard.isAuthorized(
+        principal: principal,
+        permission: Permission.metricsQuery,
+        scope: scope,
+      ),
+      isTrue,
+    );
+    await registry.setStatus(
+      const GatewayResourceKey(organizationId: 'org-a'),
+      GatewayResourceStatus.disabled,
+      actorId: 'admin',
+    );
+    expect(
+      await guard.isAuthorized(
+        principal: principal,
+        permission: Permission.metricsQuery,
+        scope: scope,
+      ),
+      isFalse,
+    );
+  });
+
+  test('grant anchored to another tenant cannot authorize requested scope', () async {
+    await registry.registerOrganization('org-a', actorId: 'admin');
+    await registry.registerOrganization('org-b', actorId: 'admin');
+    final guard = RegistryGatewayAuthorizationGuard(registry: registry);
+    final principal = Principal(
+      id: 'user-1',
+      displayName: 'User',
+      assignments: const [
+        RoleAssignment(roleId: 'viewer', organizationId: 'org-a'),
+      ],
+    );
+    const scope = TarsiusScope(
+      organizationId: 'org-b', applicationId: 'app', environmentId: 'prod');
+    expect(
+      await guard.isAuthorized(
+        principal: principal,
+        permission: Permission.metricsQuery,
+        scope: scope,
+      ),
+      isFalse,
+    );
+  });
+
+  test('global permissions require a global assignment', () async {
+    final guard = RegistryGatewayAuthorizationGuard(registry: registry);
+    final scopedAdmin = Principal(
+      id: 'user-1',
+      displayName: 'User',
+      assignments: const [
+        RoleAssignment(roleId: 'admin', organizationId: 'org-a'),
+      ],
+    );
+    const scope = TarsiusScope(
+      organizationId: 'org-a', applicationId: 'app', environmentId: 'prod');
+    expect(
+      await guard.isAuthorized(
+        principal: scopedAdmin,
+        permission: Permission.providersManage,
+        scope: scope,
+      ),
+      isFalse,
+    );
+    final platformAdmin = Principal(
+      id: 'user-2',
+      displayName: 'Platform Admin',
+      assignments: const [RoleAssignment(roleId: 'admin')],
+    );
+    expect(
+      await guard.isAuthorized(
+        principal: platformAdmin,
+        permission: Permission.providersManage,
+        scope: scope,
+      ),
+      isTrue,
+    );
+  });
+
 }
