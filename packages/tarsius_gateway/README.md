@@ -38,7 +38,11 @@ immediately.
 
 Durable audit storage, distributed rate limiting, provider-secret storage,
 organization/resource existence validation, and production deployment
-hardening must still be supplied by the composition root. The host-owned
+hardening must still be supplied by the composition root. When resource-aware
+authorization is enabled, pass a GatewayAuthorizationGuard to validate live
+resource anchors on role assignments; a guard timeout or store failure is
+mapped to a safe authorization-unavailable response and never falls back to
+RBAC-only authorization. The host-owned
 principal directory must also satisfy the [G5 principal directory contract](../../docs/architecture/gateway-principal-directory-contract.md),
 including exact issuer/subject linking, active-account checks, current
 hierarchical grants, and documented revocation propagation. The SPI and
