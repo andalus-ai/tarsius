@@ -264,25 +264,42 @@ class GatewayResourceRegistry {
       throw const GatewayRegistryException('invalid_resource_scope');
     }
     final snapshot = await _store.loadAuthorizationSnapshot(key);
-    _validateEnvironmentSnapshot(snapshot);
+    _validateEnvironmentSnapshot(key, snapshot);
   }
 
-  void _validateEnvironmentSnapshot(GatewayAuthorizationSnapshot snapshot) {
-    final organization = snapshot.organization;
-    final application = snapshot.application;
-    final environment = snapshot.environment;
-    if (!_isActiveKind(organization, GatewayResourceKind.organization) ||
-        !_isActiveKind(application, GatewayResourceKind.application) ||
-        !_isActiveKind(environment, GatewayResourceKind.environment)) {
+  void _validateEnvironmentSnapshot(
+    GatewayResourceKey key,
+    GatewayAuthorizationSnapshot snapshot,
+  ) {
+    if (!_isActiveRecord(
+          snapshot.organization,
+          GatewayResourceKind.organization,
+          GatewayResourceKey(organizationId: key.organizationId),
+        ) ||
+        !_isActiveRecord(
+          snapshot.application,
+          GatewayResourceKind.application,
+          GatewayResourceKey(
+            organizationId: key.organizationId,
+            applicationId: key.applicationId,
+          ),
+        ) ||
+        !_isActiveRecord(
+          snapshot.environment,
+          GatewayResourceKind.environment,
+          key,
+        )) {
       throw const GatewayRegistryException('resource_not_found_or_inactive');
     }
   }
 
-  bool _isActiveKind(
+  bool _isActiveRecord(
     GatewayResourceRecord? record,
     GatewayResourceKind kind,
+    GatewayResourceKey expectedKey,
   ) =>
       record != null &&
+      record.key == expectedKey &&
       record.kind == kind &&
       record.status == GatewayResourceStatus.active &&
       record.revision > 0;
@@ -413,23 +430,29 @@ class RegistryGatewayAuthorizationGuard implements GatewayAuthorizationGuard {
     if (!key.isValid) return false;
     try {
       final snapshot = await _registry._store.loadAuthorizationSnapshot(key);
-      if (!_registry._isActiveKind(
+      if (!_registry._isActiveRecord(
         snapshot.organization,
         GatewayResourceKind.organization,
+        GatewayResourceKey(organizationId: key.organizationId),
       )) {
         return false;
       }
       if (assignment.applicationId == null) return true;
-      if (!_registry._isActiveKind(
+      if (!_registry._isActiveRecord(
         snapshot.application,
         GatewayResourceKind.application,
+        GatewayResourceKey(
+          organizationId: key.organizationId,
+          applicationId: key.applicationId,
+        ),
       )) {
         return false;
       }
       if (assignment.environmentId == null) return true;
-      return _registry._isActiveKind(
+      return _registry._isActiveRecord(
         snapshot.environment,
         GatewayResourceKind.environment,
+        key,
       );
     } on GatewayRegistryException {
       return false;
