@@ -414,6 +414,7 @@ class MonitoringQueryGateway {
     required TarsiusScope scope,
     required LogsQuery query,
     String? providerId,
+    Stream<void>? cancellation,
   }) async {
     final principal = await _principal(bearerToken);
     _validateScope(scope);
@@ -450,6 +451,7 @@ class MonitoringQueryGateway {
     required TarsiusScope scope,
     required TracesQuery query,
     String? providerId,
+    Stream<void>? cancellation,
   }) async {
     final principal = await _principal(bearerToken);
     _validateScope(scope);
