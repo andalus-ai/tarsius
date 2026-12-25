@@ -286,7 +286,7 @@ class MonitoringQueryGateway {
               permission: permission,
               scope: scope,
               providerId: providerId,
-            ).timeout(_policy.requestTimeout)
+            ).timeout(context.remaining)
           : await guard.isAuthorized(
               principal: principal,
               permission: permission,
@@ -459,6 +459,7 @@ class MonitoringQueryGateway {
           permission: Permission.logsQuery,
           scope: scope,
           providerId: providerId,
+          context: context,
         );
         context.throwIfCancelled();
         return provider is CancellableLogsProvider
@@ -496,6 +497,7 @@ class MonitoringQueryGateway {
           permission: Permission.tracesQuery,
           scope: scope,
           providerId: providerId,
+          context: context,
         );
         context.throwIfCancelled();
         return provider is CancellableTracesProvider
