@@ -47,11 +47,13 @@ class OidcJwksAuthenticator implements GatewayAuthenticator {
         maxResponseBytes < 1024 ||
         jwksCacheDuration <= Duration.zero ||
         clockSkew < Duration.zero) {
-      throw ArgumentError('Invalid OIDC timeout, response, cache, or clock settings.');
+      throw ArgumentError(
+          'Invalid OIDC timeout, response, cache, or clock settings.');
     }
     if (allowedAlgorithms.isEmpty ||
         !allowedAlgorithms.every(_supportedAlgorithms.contains)) {
-      throw ArgumentError('Only explicitly supported asymmetric algorithms may be enabled.');
+      throw ArgumentError(
+          'Only explicitly supported asymmetric algorithms may be enabled.');
     }
   }
 
@@ -143,8 +145,7 @@ class OidcJwksAuthenticator implements GatewayAuthenticator {
     }
     if (keys.isEmpty) return null;
 
-    final keyStore = JsonWebKeyStore()
-      ..addKeySet(JsonWebKeySet.fromKeys(keys));
+    final keyStore = JsonWebKeyStore()..addKeySet(JsonWebKeySet.fromKeys(keys));
 
     final bool verified;
     try {
@@ -160,12 +161,10 @@ class OidcJwksAuthenticator implements GatewayAuthenticator {
     final claims = jwt.claims.toJson();
     final now = _clock().toUtc();
     final expiry = _numericDate(claims['exp']);
-    final notBefore = claims.containsKey('nbf')
-        ? _numericDate(claims['nbf'])
-        : null;
-    final issuedAt = claims.containsKey('iat')
-        ? _numericDate(claims['iat'])
-        : null;
+    final notBefore =
+        claims.containsKey('nbf') ? _numericDate(claims['nbf']) : null;
+    final issuedAt =
+        claims.containsKey('iat') ? _numericDate(claims['iat']) : null;
     final subject = claims['sub'];
 
     if (claims['iss'] != issuer.toString() ||
@@ -176,11 +175,9 @@ class OidcJwksAuthenticator implements GatewayAuthenticator {
         expiry == null ||
         !expiry.isAfter(now.subtract(clockSkew)) ||
         (claims.containsKey('nbf') &&
-            (notBefore == null ||
-                notBefore.isAfter(now.add(clockSkew)))) ||
+            (notBefore == null || notBefore.isAfter(now.add(clockSkew)))) ||
         (claims.containsKey('iat') &&
-            (issuedAt == null ||
-                issuedAt.isAfter(now.add(clockSkew)))) ||
+            (issuedAt == null || issuedAt.isAfter(now.add(clockSkew)))) ||
         claims['nonce'] != null) {
       return null;
     }
@@ -242,8 +239,7 @@ class OidcJwksAuthenticator implements GatewayAuthenticator {
           modulusLargeEnough &&
           (json['use'] == null || json['use'] == 'sig') &&
           (json['alg'] == null || json['alg'] == algorithm) &&
-          (keyOps == null ||
-              keyOps is List && keyOps.contains('verify')) &&
+          (keyOps == null || keyOps is List && keyOps.contains('verify')) &&
           !privateMembers.any(json.containsKey);
     }).toList(growable: false);
   }
@@ -325,8 +321,10 @@ class OidcJwksAuthenticator implements GatewayAuthenticator {
       await response.stream.drain<void>();
       throw const GatewayException('identity_provider_unavailable', 503);
     }
-    final contentType = response.headers['content-type']?.split(';').first.trim().toLowerCase();
-    if (contentType != 'application/json' && contentType != 'application/jwk-set+json') {
+    final contentType =
+        response.headers['content-type']?.split(';').first.trim().toLowerCase();
+    if (contentType != 'application/json' &&
+        contentType != 'application/jwk-set+json') {
       await response.stream.drain<void>();
       throw const GatewayException('identity_response_invalid', 502);
     }

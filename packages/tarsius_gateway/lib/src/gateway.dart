@@ -116,16 +116,15 @@ class MonitoringQueryGateway {
     GatewayPolicy policy = const GatewayPolicy(),
     PrincipalConcurrencyLimiter? limiter,
     DateTime Function()? clock,
-  }) : _authenticator = authenticator,
-       _providers = providers,
-       _audit = audit,
-       _policy = policy,
-       _limiter =
-           limiter ??
-           PrincipalConcurrencyLimiter(
-             maxConcurrent: policy.maxConcurrentPerPrincipal,
-           ),
-       _clock = clock ?? DateTime.now;
+  })  : _authenticator = authenticator,
+        _providers = providers,
+        _audit = audit,
+        _policy = policy,
+        _limiter = limiter ??
+            PrincipalConcurrencyLimiter(
+              maxConcurrent: policy.maxConcurrentPerPrincipal,
+            ),
+        _clock = clock ?? DateTime.now;
 
   final GatewayAuthenticator _authenticator;
   final ScopedProviderResolver _providers;

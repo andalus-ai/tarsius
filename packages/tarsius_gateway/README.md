@@ -38,7 +38,11 @@ immediately.
 
 Durable audit storage, distributed rate limiting, provider-secret storage,
 organization/resource existence validation, and production deployment
-hardening must still be supplied by the composition root.
+hardening must still be supplied by the composition root. The host-owned
+principal directory must also satisfy the [G5 principal directory contract](../../docs/architecture/gateway-principal-directory-contract.md),
+including exact issuer/subject linking, active-account checks, current
+hierarchical grants, and documented revocation propagation. The SPI and
+contract do not constitute a durable production adapter.
 
 ## Integration sequence
 

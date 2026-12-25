@@ -21,8 +21,7 @@ class MonitoringApiException implements Exception {
   final bool retryable;
 
   @override
-  String toString() =>
-      'MonitoringApiException($code'
+  String toString() => 'MonitoringApiException($code'
       '${statusCode == null ? '' : ', HTTP $statusCode'})';
 }
 
@@ -39,10 +38,10 @@ class TarsiusHttpMonitoringQueryClient implements MonitoringQueryClient {
     http.Client? httpClient,
     this.timeout = const Duration(seconds: 30),
     this.maxResponseBytes = 8 * 1024 * 1024,
-  }) : _baseUri = baseUri,
-       _accessTokenProvider = accessTokenProvider,
-       _client = httpClient ?? http.Client(),
-       _ownsClient = httpClient == null {
+  })  : _baseUri = baseUri,
+        _accessTokenProvider = accessTokenProvider,
+        _client = httpClient ?? http.Client(),
+        _ownsClient = httpClient == null {
     if (!baseUri.hasScheme || !baseUri.hasAuthority) {
       throw ArgumentError.value(baseUri, 'baseUri', 'Must be an absolute URI');
     }
@@ -155,9 +154,9 @@ class TarsiusHttpMonitoringQueryClient implements MonitoringQueryClient {
   }
 
   Map<String, Object?> _range(TimeRange range) => {
-    'from': range.from.toUtc().toIso8601String(),
-    'to': range.to.toUtc().toIso8601String(),
-  };
+        'from': range.from.toUtc().toIso8601String(),
+        'to': range.to.toUtc().toIso8601String(),
+      };
 
   @override
   Future<MetricsResult> queryMetrics({
@@ -165,11 +164,15 @@ class TarsiusHttpMonitoringQueryClient implements MonitoringQueryClient {
     required MetricsQuery query,
     String? providerId,
   }) async {
-    final json = await _post(_metricsPath, scope, {
-      'expression': query.expression,
-      'range': _range(query.range),
-      'stepSeconds': query.step.inSeconds,
-    }, providerId);
+    final json = await _post(
+        _metricsPath,
+        scope,
+        {
+          'expression': query.expression,
+          'range': _range(query.range),
+          'stepSeconds': query.step.inSeconds,
+        },
+        providerId);
     final rows = json['series'];
     if (rows is! List)
       throw const MonitoringApiException(code: 'invalid_response');
@@ -178,26 +181,22 @@ class TarsiusHttpMonitoringQueryClient implements MonitoringQueryClient {
         elapsed: Duration(
           milliseconds: (json['elapsedMs'] as num?)?.toInt() ?? 0,
         ),
-        series: rows
-            .map((row) {
-              final item = row as Map<String, dynamic>;
-              final labels = _stringMap(item['labels']);
-              final points = (item['points'] as List)
-                  .map((point) {
-                    final p = point as Map<String, dynamic>;
-                    return DataPoint(
-                      DateTime.parse(p['time'] as String),
-                      (p['value'] as num).toDouble(),
-                    );
-                  })
-                  .toList(growable: false);
-              return Series(
-                name: item['name'] as String,
-                labels: labels,
-                points: points,
-              );
-            })
-            .toList(growable: false),
+        series: rows.map((row) {
+          final item = row as Map<String, dynamic>;
+          final labels = _stringMap(item['labels']);
+          final points = (item['points'] as List).map((point) {
+            final p = point as Map<String, dynamic>;
+            return DataPoint(
+              DateTime.parse(p['time'] as String),
+              (p['value'] as num).toDouble(),
+            );
+          }).toList(growable: false);
+          return Series(
+            name: item['name'] as String,
+            labels: labels,
+            points: points,
+          );
+        }).toList(growable: false),
       );
     } on Object {
       throw const MonitoringApiException(code: 'invalid_response');
@@ -210,11 +209,15 @@ class TarsiusHttpMonitoringQueryClient implements MonitoringQueryClient {
     required LogsQuery query,
     String? providerId,
   }) async {
-    final json = await _post(_logsPath, scope, {
-      'expression': query.expression,
-      'range': _range(query.range),
-      'limit': query.limit,
-    }, providerId);
+    final json = await _post(
+        _logsPath,
+        scope,
+        {
+          'expression': query.expression,
+          'range': _range(query.range),
+          'limit': query.limit,
+        },
+        providerId);
     final rows = json['entries'];
     if (rows is! List)
       throw const MonitoringApiException(code: 'invalid_response');
@@ -223,17 +226,15 @@ class TarsiusHttpMonitoringQueryClient implements MonitoringQueryClient {
         elapsed: Duration(
           milliseconds: (json['elapsedMs'] as num?)?.toInt() ?? 0,
         ),
-        entries: rows
-            .map((row) {
-              final item = row as Map<String, dynamic>;
-              return LogEntry(
-                time: DateTime.parse(item['time'] as String),
-                line: item['line'] as String,
-                level: LogLevel.values.byName(item['level'] as String),
-                labels: _stringMap(item['labels']),
-              );
-            })
-            .toList(growable: false),
+        entries: rows.map((row) {
+          final item = row as Map<String, dynamic>;
+          return LogEntry(
+            time: DateTime.parse(item['time'] as String),
+            line: item['line'] as String,
+            level: LogLevel.values.byName(item['level'] as String),
+            labels: _stringMap(item['labels']),
+          );
+        }).toList(growable: false),
       );
     } on Object {
       throw const MonitoringApiException(code: 'invalid_response');
@@ -246,11 +247,15 @@ class TarsiusHttpMonitoringQueryClient implements MonitoringQueryClient {
     required TracesQuery query,
     String? providerId,
   }) async {
-    final json = await _post(_tracesPath, scope, {
-      'service': query.service,
-      'range': _range(query.range),
-      'limit': query.limit,
-    }, providerId);
+    final json = await _post(
+        _tracesPath,
+        scope,
+        {
+          'service': query.service,
+          'range': _range(query.range),
+          'limit': query.limit,
+        },
+        providerId);
     final rows = json['traces'];
     if (rows is! List)
       throw const MonitoringApiException(code: 'invalid_response');
@@ -259,20 +264,18 @@ class TarsiusHttpMonitoringQueryClient implements MonitoringQueryClient {
         elapsed: Duration(
           milliseconds: (json['elapsedMs'] as num?)?.toInt() ?? 0,
         ),
-        traces: rows
-            .map((row) {
-              final item = row as Map<String, dynamic>;
-              return TraceSummary(
-                traceId: item['traceId'] as String,
-                rootService: item['rootService'] as String,
-                rootName: item['rootName'] as String,
-                start: DateTime.parse(item['start'] as String),
-                duration: Duration(
-                  microseconds: (item['durationMicros'] as num).toInt(),
-                ),
-              );
-            })
-            .toList(growable: false),
+        traces: rows.map((row) {
+          final item = row as Map<String, dynamic>;
+          return TraceSummary(
+            traceId: item['traceId'] as String,
+            rootService: item['rootService'] as String,
+            rootName: item['rootName'] as String,
+            start: DateTime.parse(item['start'] as String),
+            duration: Duration(
+              microseconds: (item['durationMicros'] as num).toInt(),
+            ),
+          );
+        }).toList(growable: false),
       );
     } on Object {
       throw const MonitoringApiException(code: 'invalid_response');

@@ -10,9 +10,11 @@ import 'package:tarsius_gateway_oidc/tarsius_gateway_oidc.dart';
 
 void main() {
   final now = DateTime.utc(2026, 12, 21, 8);
-  final expiry = now.add(const Duration(minutes: 5)).millisecondsSinceEpoch ~/ 1000;
+  final expiry =
+      now.add(const Duration(minutes: 5)).millisecondsSinceEpoch ~/ 1000;
 
-  test('discovers issuer, verifies RS256 and resolves trusted principal', () async {
+  test('discovers issuer, verifies RS256 and resolves trusted principal',
+      () async {
     final key = JsonWebKey.generate('RS256', keyBitLength: 2048);
     final directory = _Directory(_principal());
     final client = _client(_jwks(key, 'key-1'));
@@ -72,50 +74,60 @@ void main() {
     auth.close();
   });
 
-  test('rejects none, HMAC and remote-key headers before fetching metadata', () async {
+  test('rejects none, HMAC and remote-key headers before fetching metadata',
+      () async {
     var requests = 0;
     final client = MockClient((_) async {
       requests++;
       return _json({});
     });
     final auth = _auth(client, _Directory(null), now);
-    expect(await auth.authenticate(_unsignedToken({'alg': 'none', 'kid': 'k'})), isNull);
-    expect(await auth.authenticate(_unsignedToken({'alg': 'HS256', 'kid': 'k'})), isNull);
-    expect(await auth.authenticate(_unsignedToken({
-      'alg': 'RS256',
-      'kid': 'k',
-      'jku': 'https://attacker.example/keys',
-    })), isNull);
+    expect(await auth.authenticate(_unsignedToken({'alg': 'none', 'kid': 'k'})),
+        isNull);
+    expect(
+        await auth.authenticate(_unsignedToken({'alg': 'HS256', 'kid': 'k'})),
+        isNull);
+    expect(
+        await auth.authenticate(_unsignedToken({
+          'alg': 'RS256',
+          'kid': 'k',
+          'jku': 'https://attacker.example/keys',
+        })),
+        isNull);
     expect(requests, 0);
     auth.close();
   });
 
   test('rejects discovery issuer mismatch and insecure JWKS URI', () async {
+    final signingKey = JsonWebKey.generate('RS256', keyBitLength: 2048);
+    final token = await _signedToken(signingKey, 'key-1', expiry);
     final mismatch = _auth(
       MockClient((_) async => _json({
-        'issuer': 'https://other.example/',
-        'jwks_uri': 'https://id.example.test/keys',
-      })),
+            'issuer': 'https://other.example/',
+            'jwks_uri': 'https://id.example.test/keys',
+          })),
       _Directory(null),
       now,
     );
     await expectLater(
-      mismatch.authenticate(_unsignedToken({'alg': 'RS256', 'kid': 'key-1'})),
-      throwsA(isA<GatewayException>().having((e) => e.code, 'code', 'identity_metadata_invalid')),
+      mismatch.authenticate(token),
+      throwsA(isA<GatewayException>()
+          .having((e) => e.code, 'code', 'identity_metadata_invalid')),
     );
     mismatch.close();
 
     final insecure = _auth(
       MockClient((_) async => _json({
-        'issuer': 'https://id.example.test/',
-        'jwks_uri': 'http://id.example.test/keys',
-      })),
+            'issuer': 'https://id.example.test/',
+            'jwks_uri': 'http://id.example.test/keys',
+          })),
       _Directory(null),
       now,
     );
     await expectLater(
-      insecure.authenticate(_unsignedToken({'alg': 'RS256', 'kid': 'key-1'})),
-      throwsA(isA<GatewayException>().having((e) => e.code, 'code', 'identity_metadata_invalid')),
+      insecure.authenticate(token),
+      throwsA(isA<GatewayException>()
+          .having((e) => e.code, 'code', 'identity_metadata_invalid')),
     );
     insecure.close();
   });
@@ -128,7 +140,12 @@ void main() {
       key,
       'key-1',
       expiry,
-      extraClaims: {'roles': ['admin'], 'assignments': [{'role': 'admin'}]},
+      extraClaims: {
+        'roles': ['admin'],
+        'assignments': [
+          {'role': 'admin'}
+        ]
+      },
     );
     final result = await auth.authenticate(token);
     expect(result!.assignments.single.roleId, 'viewer');
@@ -136,14 +153,17 @@ void main() {
   });
 
   test('fails closed when discovery or JWKS service is unavailable', () async {
+    final signingKey = JsonWebKey.generate('RS256', keyBitLength: 2048);
+    final token = await _signedToken(signingKey, 'key-1', expiry);
     final auth = _auth(
       MockClient((_) async => http.Response('unavailable', 503)),
       _Directory(null),
       now,
     );
     await expectLater(
-      auth.authenticate(_unsignedToken({'alg': 'RS256', 'kid': 'key-1'})),
-      throwsA(isA<GatewayException>().having((e) => e.code, 'code', 'identity_provider_unavailable')),
+      auth.authenticate(token),
+      throwsA(isA<GatewayException>()
+          .having((e) => e.code, 'code', 'identity_provider_unavailable')),
     );
     auth.close();
   });
@@ -170,10 +190,10 @@ void main() {
 }
 
 Principal _principal() => const Principal(
-  id: 'directory-user',
-  displayName: 'Directory user',
-  assignments: [RoleAssignment(roleId: 'viewer')],
-);
+      id: 'directory-user',
+      displayName: 'Directory user',
+      assignments: [RoleAssignment(roleId: 'viewer')],
+    );
 
 class _Directory implements GatewayPrincipalDirectory {
   _Directory(this.principal);
@@ -182,14 +202,16 @@ class _Directory implements GatewayPrincipalDirectory {
   String? subject;
 
   @override
-  Future<Principal?> resolve({required String issuer, required String subject}) async {
+  Future<Principal?> resolve(
+      {required String issuer, required String subject}) async {
     this.issuer = issuer;
     this.subject = subject;
     return principal;
   }
 }
 
-OidcJwksAuthenticator _auth(http.Client client, _Directory directory, DateTime now) =>
+OidcJwksAuthenticator _auth(
+        http.Client client, _Directory directory, DateTime now) =>
     OidcJwksAuthenticator(
       issuer: Uri.parse('https://id.example.test/'),
       expectedAudience: 'tarsius-api',
@@ -199,24 +221,25 @@ OidcJwksAuthenticator _auth(http.Client client, _Directory directory, DateTime n
     );
 
 MockClient _client(Map<String, dynamic> jwks) => MockClient((request) async {
-  if (request.url.path.endsWith('/.well-known/openid-configuration')) {
-    return _json({
-      'issuer': 'https://id.example.test/',
-      'jwks_uri': 'https://id.example.test/keys',
+      if (request.url.path.endsWith('/.well-known/openid-configuration')) {
+        return _json({
+          'issuer': 'https://id.example.test/',
+          'jwks_uri': 'https://id.example.test/keys',
+        });
+      }
+      if (request.url.path == '/keys') return _json(jwks);
+      return http.Response('not found', 404);
     });
-  }
-  if (request.url.path == '/keys') return _json(jwks);
-  return http.Response('not found', 404);
-});
 
 http.Response _json(Map<String, dynamic> value) => http.Response(
-  jsonEncode(value),
-  200,
-  headers: {'content-type': 'application/json'},
-);
+      jsonEncode(value),
+      200,
+      headers: {'content-type': 'application/json'},
+    );
 
-Map<String, dynamic> _jwks(JsonWebKey key, String kid) =>
-    {'keys': [_publicJwk(key, kid)]};
+Map<String, dynamic> _jwks(JsonWebKey key, String kid) => {
+      'keys': [_publicJwk(key, kid)]
+    };
 
 Map<String, dynamic> _publicJwk(JsonWebKey key, String kid) {
   final json = Map<String, dynamic>.from(key.toJson())
@@ -259,6 +282,7 @@ Future<String> _signedToken(
 
 String _unsignedToken(Map<String, dynamic> header) {
   final first = base64Url.encode(utf8.encode(jsonEncode(header)));
-  final second = base64Url.encode(utf8.encode(jsonEncode({'sub': 'subject-123'})));
+  final second =
+      base64Url.encode(utf8.encode(jsonEncode({'sub': 'subject-123'})));
   return first + '.' + second + '.AA';
 }

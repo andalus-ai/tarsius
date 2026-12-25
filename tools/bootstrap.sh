@@ -7,6 +7,8 @@ cd "$(dirname "$0")/.."
 (cd packages/tarsius_core && dart pub get)
 (cd packages/tarsius_providers && dart pub get)
 (cd packages/tarsius_alerting && dart pub get)
+(cd packages/tarsius_gateway_directory && dart pub get)
+(cd packages/tarsius_gateway_registry && dart pub get)
 
 cd apps/console
 [ -f web/index.html ] || flutter create --project-name tarsius_console --platforms=web,linux,macos,windows,android,ios .

@@ -1,43 +1,42 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# tarsius_dashboard
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+Flutter dashboard runtime for Tarsius: Riverpod dashboard state, panel
+registration, query views, scope and refresh controls, and reusable dashboard
+presets. Domain models and query contracts live in `tarsius_core`; provider
+implementations live in `tarsius_providers`.
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
+## Dashboard presets
 
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
+`DashboardPresetCatalog` exposes reusable, provider-agnostic dashboard
+blueprints:
 
-## Features
+- `service-health` — availability, request rate, latency and errors.
+- `application-operations` — operational KPIs and recent workflow events.
+- `workflow-execution` — throughput, failure ratio, duration and logs.
+- `incident-investigation` — error signals, logs and traces.
 
-TODO: List what your package can do. Maybe include images, gifs, or videos.
-
-## Getting started
-
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
-
-## Usage
-
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
+Presets are definitions, not a separate dashboard persistence format. Copy one
+into the host's editable dashboard collection with:
 
 ```dart
-const like = 'sample';
+final dashboard =
+    DashboardPresetCatalog.instantiate('workflow-execution');
+ref.read(userDashboardsProvider.notifier).upsert(dashboard);
 ```
 
-## Additional information
+The catalog remains available in every deployment profile. It does not seed
+synthetic data or depend on demo mode. Hosts should ensure their configured
+providers support the selected signal kinds and metric names; unsupported
+queries are reported by the normal panel query path.
 
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+## State and extension points
 
-## Unreleased API additions
+- Override `userDashboardsProvider` at the composition root to restore saved
+  dashboards.
+- Use `extensionsProvider` for application-specific, read-only dashboards.
+- Override `panelBuildersProvider` to register additional panel types.
+- Scope and refresh state are exposed as Riverpod providers.
 
-New public API: `timeRangeProvider`, `applyTimeRange`, `TimeRangePicker`, `PanelMenu`, `showPanelFullScreen`, `exploreRequestProvider`, `panelExploreEnabledProvider` (false by default: embeds do not offer Explore), `refreshedAtProvider`, `themeModeProvider`.
+## Tests
+
+Run `flutter test` from this package directory.
