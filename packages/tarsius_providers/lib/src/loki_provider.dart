@@ -3,6 +3,7 @@ import 'package:tarsius_core/tarsius_core.dart';
 import 'errors.dart';
 import 'http_provider.dart';
 import 'time_util.dart';
+import 'provider_execution_context.dart';
 
 class LokiProvider extends HttpTelemetryProvider implements LogsProvider {
   LokiProvider(super.config, {super.client});
@@ -14,15 +15,28 @@ class LokiProvider extends HttpTelemetryProvider implements LogsProvider {
   Future<void> probe() => getText('/ready');
 
   @override
-  Future<LogsResult> queryLogs(LogsQuery query) async {
+  Future<LogsResult> queryLogs(LogsQuery query) => _queryLogs(query, null);
+
+  Future<LogsResult> queryLogsWithContext(
+    LogsQuery query,
+    ProviderExecutionContext context,
+  ) => _queryLogs(query, context);
+
+  Future<LogsResult> _queryLogs(
+    LogsQuery query,
+    ProviderExecutionContext? context,
+  ) async {
     final sw = Stopwatch()..start();
-    final json = await getJson('/loki/api/v1/query_range', {
+    final parameters = {
       'query': query.expression,
       'start': toNanos(query.range.from),
       'end': toNanos(query.range.to),
       'limit': '${query.limit}',
       'direction': 'backward',
-    });
+    };
+    final json = context == null
+        ? await getJson('/loki/api/v1/query_range', parameters)
+        : await getJsonWithContext('/loki/api/v1/query_range', context, parameters);
     if (json['status'] != 'success') {
       throw ProviderException(
         '${config.name}: ${json['error'] ?? 'query failed'}',
