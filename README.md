@@ -128,6 +128,8 @@ audit/outbox writes, current grant snapshots, and cross-replica revocation
 semantics. It intentionally does not select a database or claim that a
 production persistence adapter is included.
 
+`tarsius_gateway_registry` adds live resource-aware authorization. Configure `RegistryGatewayAuthorizationGuard` alongside `RegistryScopedProviderResolver` so scoped grants are checked against active resource anchors and target provider ownership is checked before provider resolution. A registry outage or guard timeout must deny the request; it must never fall back to RBAC-only authorization.
+
 See [Authorized Monitoring Query Boundary](docs/architecture/authorized-monitoring-query-boundary.md)
 and the package READMEs for integration and security constraints.
 

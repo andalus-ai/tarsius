@@ -26,13 +26,13 @@ final resolver = RegistryScopedProviderResolver(
 );
 final gateway = MonitoringQueryGateway(
   authenticator: authenticator,
+  authorizationGuard: RegistryGatewayAuthorizationGuard(registry: registry),
   providers: resolver,
   audit: auditSink,
 );
 ```
 
-The wrapper validates tenant existence and provider ownership before resolving
-any provider. Gateway RBAC remains a separate required authorization check.
+The resolver wrapper validates target tenant existence and provider ownership before resolving any provider. The authorization guard independently checks that matching role assignments are anchored to active resources. Use both: the resolver protects the requested target, while the guard prevents stale grants from authorizing after referenced resources are disabled or deleted. Global permissions still require a global assignment.
 
 ## Persistence contract
 
