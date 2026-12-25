@@ -1,6 +1,6 @@
 # Gateway Resource Store Contract
 
-Status: G6.4 storage-adapter contract. The repository defines the registry
+Status: G6.4–G6.5 storage-adapter and authorization-read contract. The repository defines the registry
 service and storage SPI; it does not include a durable database adapter,
 schema, migrations, or a multi-replica revocation implementation.
 
@@ -75,13 +75,21 @@ deployment promises immediate revocation, every authorization decision must
 read from an authoritative source with the required consistency; asynchronous
 outbox delivery alone is not an immediate-revocation guarantee.
 
-The current SPI performs individual resource lookups. A host must ensure those
-lookups meet its documented consistency guarantee. This contract does not
-claim that several sequential lookups form a single atomic hierarchy snapshot,
-nor does it claim to eliminate an in-flight query that was already authorized
-before a revocation committed. A future snapshot/lease contract is required if
-the deployment needs stronger read linearizability or cancellation of
-in-flight work.
+The authorization SPI exposes `loadAuthorizationSnapshot(key, providerId?)`.
+Each call must return the organization, requested application/environment,
+and optional exact provider binding from one consistent committed database
+snapshot. Do not implement it by calling `findResource` repeatedly outside a
+transaction. A repeatable-read transaction, database snapshot, or equivalent
+atomic read primitive is required. Missing ancestors remain explicit nulls;
+the registry fails closed.
+
+This makes each individual grant-anchor or target-scope validation internally
+consistent. The authorization guard and provider resolver may still perform
+separate snapshot calls, so a revocation can commit between those checks or
+after provider resolution. The current contract does not cancel an in-flight
+query that was already authorized. Deployments must document that boundary;
+cancellation/leases and a cross-check spanning authorization through provider
+execution require a later protocol.
 
 ## Required adapter conformance tests
 
@@ -97,14 +105,18 @@ A concrete adapter must prove:
 7. Duplicate outbox delivery is harmless to consumers.
 8. Parent foreign keys and exact tenant/provider binding constraints hold.
 9. Deleted resource IDs cannot be reactivated or silently reused.
-10. A committed disable/delete is visible to every gateway replica within the
+10. One authorization snapshot never mixes parent/child revisions from
+    different committed states.
+11. A provider binding in a snapshot belongs to the exact requested key and ID.
+12. A committed disable/delete is visible to every gateway replica within the
     documented revocation bound.
-11. Store failure never turns an authorization lookup into an allow decision.
+13. Store failure never turns an authorization lookup into an allow decision.
 
 ## Delivery boundary
 
-G6.4 adds atomic conditional-write semantics to the storage-neutral SPI and
-documents the host adapter contract. It does not provide a production
-persistence adapter, database schema, migrations, outbox worker, or a
-measured cross-replica revocation guarantee. Those must be delivered by the
-host and verified with the conformance suite before production claims are made.
+G6.4 adds atomic conditional-write semantics and G6.5 adds one-snapshot
+authorization reads to the storage-neutral SPI. Neither milestone provides a
+production persistence adapter, database schema, migrations, outbox worker,
+or a measured cross-replica revocation guarantee. Those must be delivered by
+the host and verified with the conformance suite before production claims are
+made.
