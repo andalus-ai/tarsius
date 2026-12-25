@@ -130,8 +130,8 @@ production persistence adapter is included.
 
 `tarsius_gateway_registry` adds live resource-aware authorization. Configure `RegistryGatewayAuthorizationGuard` alongside `RegistryScopedProviderResolver` so scoped grants are checked against active resource anchors and target provider ownership is checked before provider resolution. Each registry validation uses one host-provided authorization snapshot for the full resource path and optional exact provider binding. G6.6 adds a final grant-and-provider revalidation after provider resolution and immediately before upstream query dispatch. A registry outage, denial, or checkpoint timeout fails closed; the checkpoint narrows but does not eliminate the revocation race and does not cancel already-dispatched work.
 
-See [Authorized Monitoring Query Boundary](docs/architecture/authorized-monitoring-query-boundary.md) and [Gateway Resource Store Contract](docs/architecture/gateway-resource-store-contract.md)
-and the package READMEs for integration and security constraints.
+See [Authorized Monitoring Query Boundary](docs/architecture/authorized-monitoring-query-boundary.md), [Gateway Resource Store Contract](docs/architecture/gateway-resource-store-contract.md), and [Gateway Execution Authorization Checkpoint](docs/architecture/gateway-execution-authorization-checkpoint.md)
+for integration and security constraints.
 
 ## Dashboard editor
 `tarsius_editor` edits user dashboards in place (edit/toggle in the Dashboards toolbar): add a panel (type picker →
