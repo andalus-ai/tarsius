@@ -19,6 +19,8 @@ dependencies:
     path: ../tarsius_ui
 
 dev_dependencies:
+  flutter_test:
+    sdk: flutter
   flutter_lints: ^6.0.0
 
 # Tenun is consumed from git and itself requires a hosted tenun_core, which pub

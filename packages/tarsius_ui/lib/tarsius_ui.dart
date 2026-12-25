@@ -6,6 +6,7 @@ export 'src/chart_scale.dart';
 export 'src/formatters.dart';
 export 'src/palette.dart';
 export 'src/series_alignment.dart';
+export 'src/series_stats_table.dart';
 export 'src/stat_tile.dart';
 export 'src/status_badge.dart';
 export 'src/theme.dart';

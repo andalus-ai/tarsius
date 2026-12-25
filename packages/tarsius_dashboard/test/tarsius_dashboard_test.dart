@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_dashboard/src/panels/panel_frame.dart';
 import 'package:tarsius_dashboard/tarsius_dashboard.dart';
+import 'package:tarsius_ui/tarsius_ui.dart';
 
 const _query = QuerySpec(
   kind: SignalKind.metrics,
@@ -19,21 +21,26 @@ const _panel = PanelDefinition(
   query: _query,
 );
 
-Widget host(Widget child, {List<Override> overrides = const []}) =>
-    ProviderScope(
-      overrides: [
-        // No periodic timers, so widget tests finish cleanly.
-        refreshIntervalProvider.overrideWith(
-          () => RefreshIntervalNotifier(Duration.zero),
-        ),
-        ...overrides,
-      ],
-      child: MaterialApp(
-        home: Scaffold(
-          body: Center(child: SizedBox(width: 320, height: 220, child: child)),
-        ),
+Widget host(
+  Widget child, {
+  List<Override> overrides = const [],
+  Size size = const Size(320, 220),
+}) => ProviderScope(
+  overrides: [
+    // No periodic timers, so widget tests finish cleanly.
+    refreshIntervalProvider.overrideWith(
+      () => RefreshIntervalNotifier(Duration.zero),
+    ),
+    ...overrides,
+  ],
+  child: MaterialApp(
+    home: Scaffold(
+      body: Center(
+        child: SizedBox(width: size.width, height: size.height, child: child),
       ),
-    );
+    ),
+  ),
+);
 
 ProviderContainer containerOf(WidgetTester tester, Type type) =>
     ProviderScope.containerOf(tester.element(find.byType(type)));
@@ -189,5 +196,136 @@ void main() {
         expect(find.byTooltip('Panel options'), findsNothing);
       },
     );
+  });
+
+  group('MetricsExplorerView', () {
+    const spec = QuerySpec(
+      kind: SignalKind.metrics,
+      expression: 'rate(http_requests_total[5m])',
+      window: Duration(minutes: 15),
+      step: Duration(seconds: 30),
+    );
+
+    Widget big(Widget child) => host(child, size: const Size(900, 700));
+
+    Finder inTable(String text) => find.descendant(
+      of: find.byType(SeriesStatsTable),
+      matching: find.text(text),
+    );
+
+    testWidgets('shows a table row per series and the series count', (
+      tester,
+    ) async {
+      await tester.pumpWidget(big(const MetricsExplorerView(spec: spec)));
+      await tester.pumpAndSettle();
+      for (final name in ['instance-a', 'instance-b', 'instance-c']) {
+        expect(inTable(name), findsOneWidget);
+      }
+      expect(find.textContaining('3 series'), findsOneWidget);
+    });
+
+    testWidgets('tapping a row hides that series until Show all', (
+      tester,
+    ) async {
+      await tester.pumpWidget(big(const MetricsExplorerView(spec: spec)));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Show all'), findsNothing);
+
+      await tester.tap(inTable('instance-b'));
+      await tester.pumpAndSettle();
+      expect(find.text('Show all (1 hidden)'), findsOneWidget);
+
+      await tester.tap(find.text('Show all (1 hidden)'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Show all'), findsNothing);
+    });
+
+    testWidgets('hidden series are forgotten when the query changes', (
+      tester,
+    ) async {
+      await tester.pumpWidget(big(const MetricsExplorerView(spec: spec)));
+      await tester.pumpAndSettle();
+      await tester.tap(inTable('instance-a'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Show all'), findsOneWidget);
+
+      await tester.pumpWidget(
+        big(
+          MetricsExplorerView(
+            spec: spec.copyWith(expression: 'rate(other_total[5m])'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Show all'), findsNothing);
+    });
+
+    testWidgets('Copy CSV puts the raw data of every series on the clipboard', (
+      tester,
+    ) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+
+      await tester.pumpWidget(big(const MetricsExplorerView(spec: spec)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copy CSV'));
+      await tester.pumpAndSettle();
+
+      expect(
+        copied?.split('\n').first,
+        'timestamp,instance-a,instance-b,instance-c',
+      );
+      expect(find.text('Copied 3 series as CSV'), findsOneWidget);
+    });
+  });
+
+  group('LogListView filter', () {
+    const spec = QuerySpec(
+      kind: SignalKind.logs,
+      expression: '{app="x"}',
+      window: Duration(minutes: 30),
+      limit: 80,
+    );
+
+    Widget logs(String filter) => host(
+      LogListView(spec: spec, filter: filter),
+      size: const Size(900, 600),
+    );
+
+    testWidgets('without a filter every service appears', (tester) async {
+      await tester.pumpWidget(logs(''));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('[worker]'), findsWidgets);
+      expect(find.textContaining('[api-gateway]'), findsWidgets);
+    });
+
+    testWidgets('filters case-insensitively on the line', (tester) async {
+      await tester.pumpWidget(logs('WORKER'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('[worker]'), findsWidgets);
+      expect(find.textContaining('[api-gateway]'), findsNothing);
+    });
+
+    testWidgets('a filter with no matches shows the empty state', (
+      tester,
+    ) async {
+      await tester.pumpWidget(logs('zzz-no-such-text'));
+      await tester.pumpAndSettle();
+      expect(find.text('No data'), findsOneWidget);
+    });
   });
 }
