@@ -202,11 +202,18 @@ class MonitoringQueryGateway {
       _authorize(principal, permission, scope);
       final guard = _authorizationGuard;
       if (guard != null) {
-        final allowed = await guard.isAuthorized(
-          principal: principal,
-          permission: permission,
-          scope: scope,
-        ).timeout(_policy.requestTimeout);
+        final bool allowed;
+        try {
+          allowed = await guard.isAuthorized(
+            principal: principal,
+            permission: permission,
+            scope: scope,
+          ).timeout(_policy.requestTimeout);
+        } on TimeoutException {
+          rethrow;
+        } on Exception {
+          throw const GatewayException('authorization_unavailable', 503);
+        }
         if (!allowed) {
           throw const GatewayException('forbidden', 403);
         }
