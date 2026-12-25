@@ -3,6 +3,7 @@ import 'package:tarsius_core/tarsius_core.dart';
 import 'errors.dart';
 import 'http_provider.dart';
 import 'time_util.dart';
+import 'provider_execution_context.dart';
 
 class PrometheusProvider extends HttpTelemetryProvider
     implements MetricsProvider {
@@ -15,14 +16,28 @@ class PrometheusProvider extends HttpTelemetryProvider
   Future<void> probe() => getText('/-/healthy');
 
   @override
-  Future<MetricsResult> queryMetrics(MetricsQuery query) async {
+  Future<MetricsResult> queryMetrics(MetricsQuery query) =>
+      _queryMetrics(query, null);
+
+  Future<MetricsResult> queryMetricsWithContext(
+    MetricsQuery query,
+    ProviderExecutionContext context,
+  ) => _queryMetrics(query, context);
+
+  Future<MetricsResult> _queryMetrics(
+    MetricsQuery query,
+    ProviderExecutionContext? context,
+  ) async {
     final sw = Stopwatch()..start();
-    final json = await getJson('/api/v1/query_range', {
+    final parameters = {
       'query': query.expression,
       'start': toEpochSeconds(query.range.from),
       'end': toEpochSeconds(query.range.to),
       'step': '${query.step.inSeconds < 1 ? 1 : query.step.inSeconds}s',
-    });
+    };
+    final json = context == null
+        ? await getJson('/api/v1/query_range', parameters)
+        : await getJsonWithContext('/api/v1/query_range', context, parameters);
     if (json['status'] != 'success') {
       throw ProviderException(
         '${config.name}: ${json['errorType'] ?? 'error'} ${json['error'] ?? ''}',
