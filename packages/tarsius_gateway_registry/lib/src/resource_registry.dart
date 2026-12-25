@@ -350,7 +350,7 @@ class RegistryGatewayAuthorizationGuard implements GatewayAuthorizationGuard {
       final application = await _registry._requireActive(
         GatewayResourceKey(
           organizationId: assignment.organizationId!,
-          applicationId: assignment.applicationId,
+          applicationId: assignment.applicationId!,
         ),
       );
       if (application.kind != GatewayResourceKind.application) return false;
@@ -360,7 +360,7 @@ class RegistryGatewayAuthorizationGuard implements GatewayAuthorizationGuard {
         GatewayResourceKey(
           organizationId: assignment.organizationId!,
           applicationId: assignment.applicationId,
-          environmentId: assignment.environmentId,
+          environmentId: assignment.environmentId!,
         ),
       );
       return environment.kind == GatewayResourceKind.environment;
