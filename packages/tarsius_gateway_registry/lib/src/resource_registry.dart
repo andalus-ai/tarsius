@@ -70,23 +70,35 @@ class GatewayProviderBinding {
 }
 
 /// Host persistence SPI. Implementations must use transactions, unique keys,
-/// foreign keys, and monotonic revisions. A lookup must return one consistent
-/// snapshot; mutations and audit/outbox records must commit atomically.
+/// foreign keys, and monotonic revisions. Conditional writes are compare-and-set:
+/// return false without changing data when the expected revision does not match
+/// (or when a create-only key already exists). The data mutation and its redacted
+/// audit/outbox event must commit atomically.
 abstract interface class GatewayResourceStore {
   Future<GatewayResourceRecord?> findResource(GatewayResourceKey key);
-  Future<void> putResource(GatewayResourceRecord record,
+
+  /// Insert only. Return false when the canonical key already exists.
+  Future<bool> putResource(GatewayResourceRecord record,
       {required String actorId});
-  Future<void> setResourceStatus(
+
+  /// Update only when the stored revision equals [expectedRevision].
+  Future<bool> setResourceStatus(
     GatewayResourceKey key,
     GatewayResourceStatus status, {
+    required int expectedRevision,
     required String actorId,
   });
+
   Future<GatewayProviderBinding?> findProviderBinding(
     GatewayResourceKey resource,
     String providerId,
   );
-  Future<void> putProviderBinding(
+
+  /// [expectedRevision] null means insert-only; otherwise update only when the
+  /// current binding revision equals that value. Return false on conflict.
+  Future<bool> putProviderBinding(
     GatewayProviderBinding binding, {
+    required int? expectedRevision,
     required String actorId,
   });
 }
@@ -171,19 +183,18 @@ class GatewayResourceRegistry {
         (kind == GatewayResourceKind.environment && !key.isEnvironment)) {
       throw const GatewayRegistryException('invalid_resource_key');
     }
-    final existing = await _store.findResource(key);
-    if (existing != null) {
-      throw const GatewayRegistryException('resource_already_exists');
-    }
-    await _store.putResource(
+    final created = await _store.putResource(
       GatewayResourceRecord(
         key: key,
         kind: kind,
         status: GatewayResourceStatus.active,
-        revision: (existing?.revision ?? 0) + 1,
+        revision: 1,
       ),
       actorId: actorId,
     );
+    if (!created) {
+      throw const GatewayRegistryException('resource_already_exists');
+    }
   }
 
   Future<void> setStatus(
@@ -203,7 +214,15 @@ class GatewayResourceRegistry {
         status != GatewayResourceStatus.deleted) {
       throw const GatewayRegistryException('deleted_resource_is_terminal');
     }
-    await _store.setResourceStatus(key, status, actorId: actorId);
+    final updated = await _store.setResourceStatus(
+      key,
+      status,
+      expectedRevision: existing.revision,
+      actorId: actorId,
+    );
+    if (!updated) {
+      throw const GatewayRegistryException('revision_conflict');
+    }
   }
 
   /// Resolves a requested environment scope only when organization,
@@ -252,15 +271,19 @@ class GatewayResourceRegistry {
     if (existing != null && existing.enabled) {
       throw const GatewayRegistryException('provider_binding_exists');
     }
-    await _store.putProviderBinding(
+    final updated = await _store.putProviderBinding(
       GatewayProviderBinding(
         resource: resource,
         providerId: providerId,
         enabled: true,
         revision: (existing?.revision ?? 0) + 1,
       ),
+      expectedRevision: existing?.revision,
       actorId: actorId,
     );
+    if (!updated) {
+      throw const GatewayRegistryException('revision_conflict');
+    }
   }
 
   Future<void> validateProvider(
