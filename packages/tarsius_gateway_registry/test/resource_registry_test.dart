@@ -51,88 +51,6 @@ class MemoryResourceStore implements GatewayResourceStore {
     return true;
   }
 
-  test('resource status updates use compare-and-set revisions', () async {
-    await registry.registerOrganization('org', actorId: 'admin');
-    const key = GatewayResourceKey(organizationId: 'org');
-    final snapshot = await store.findResource(key);
-    expect(snapshot!.revision, 1);
-
-    expect(
-      await store.setResourceStatus(
-        key,
-        GatewayResourceStatus.disabled,
-        expectedRevision: snapshot.revision,
-        actorId: 'admin',
-      ),
-      isTrue,
-    );
-    expect(
-      await store.setResourceStatus(
-        key,
-        GatewayResourceStatus.active,
-        expectedRevision: snapshot.revision,
-        actorId: 'admin',
-      ),
-      isFalse,
-    );
-    expect((await store.findResource(key))!.status,
-        GatewayResourceStatus.disabled);
-    expect((await store.findResource(key))!.revision, 2);
-  });
-
-  test('resource creation is atomic insert-only for duplicate keys', () async {
-    await registry.registerOrganization('org', actorId: 'admin');
-    await expectLater(
-      registry.registerOrganization('org', actorId: 'admin'),
-      throwsA(isA<GatewayRegistryException>().having(
-        (error) => error.code,
-        'code',
-        'resource_already_exists',
-      )),
-    );
-    expect(store.resources.values.single.revision, 1);
-  });
-
-  test('provider binding updates reject stale revisions', () async {
-    await registry.registerOrganization('org', actorId: 'admin');
-    await registry.registerApplication('org', 'app', actorId: 'admin');
-    await registry.registerEnvironment('org', 'app', 'prod', actorId: 'admin');
-    const key = GatewayResourceKey(
-      organizationId: 'org', applicationId: 'app', environmentId: 'prod');
-    await registry.registerProvider(key, 'prometheus', actorId: 'admin');
-    final snapshot = await store.findProviderBinding(key, 'prometheus');
-    expect(snapshot!.revision, 1);
-
-    expect(
-      await store.putProviderBinding(
-        GatewayProviderBinding(
-          resource: key,
-          providerId: 'prometheus',
-          enabled: false,
-          revision: 2,
-        ),
-        expectedRevision: snapshot.revision,
-        actorId: 'admin',
-      ),
-      isTrue,
-    );
-    expect(
-      await store.putProviderBinding(
-        GatewayProviderBinding(
-          resource: key,
-          providerId: 'prometheus',
-          enabled: true,
-          revision: 2,
-        ),
-        expectedRevision: snapshot.revision,
-        actorId: 'admin',
-      ),
-      isFalse,
-    );
-    expect((await store.findProviderBinding(key, 'prometheus'))!.enabled,
-        isFalse);
-  });
-
 }
 
 void main() {
@@ -320,4 +238,86 @@ void main() {
     );
   });
 
+
+  test('resource status updates use compare-and-set revisions', () async {
+    await registry.registerOrganization('org', actorId: 'admin');
+    const key = GatewayResourceKey(organizationId: 'org');
+    final snapshot = await store.findResource(key);
+    expect(snapshot!.revision, 1);
+
+    expect(
+      await store.setResourceStatus(
+        key,
+        GatewayResourceStatus.disabled,
+        expectedRevision: snapshot.revision,
+        actorId: 'admin',
+      ),
+      isTrue,
+    );
+    expect(
+      await store.setResourceStatus(
+        key,
+        GatewayResourceStatus.active,
+        expectedRevision: snapshot.revision,
+        actorId: 'admin',
+      ),
+      isFalse,
+    );
+    expect((await store.findResource(key))!.status,
+        GatewayResourceStatus.disabled);
+    expect((await store.findResource(key))!.revision, 2);
+  });
+
+  test('resource creation is atomic insert-only for duplicate keys', () async {
+    await registry.registerOrganization('org', actorId: 'admin');
+    await expectLater(
+      registry.registerOrganization('org', actorId: 'admin'),
+      throwsA(isA<GatewayRegistryException>().having(
+        (error) => error.code,
+        'code',
+        'resource_already_exists',
+      )),
+    );
+    expect(store.resources.values.single.revision, 1);
+  });
+
+  test('provider binding updates reject stale revisions', () async {
+    await registry.registerOrganization('org', actorId: 'admin');
+    await registry.registerApplication('org', 'app', actorId: 'admin');
+    await registry.registerEnvironment('org', 'app', 'prod', actorId: 'admin');
+    const key = GatewayResourceKey(
+      organizationId: 'org', applicationId: 'app', environmentId: 'prod');
+    await registry.registerProvider(key, 'prometheus', actorId: 'admin');
+    final snapshot = await store.findProviderBinding(key, 'prometheus');
+    expect(snapshot!.revision, 1);
+
+    expect(
+      await store.putProviderBinding(
+        GatewayProviderBinding(
+          resource: key,
+          providerId: 'prometheus',
+          enabled: false,
+          revision: 2,
+        ),
+        expectedRevision: snapshot.revision,
+        actorId: 'admin',
+      ),
+      isTrue,
+    );
+    expect(
+      await store.putProviderBinding(
+        GatewayProviderBinding(
+          resource: key,
+          providerId: 'prometheus',
+          enabled: true,
+          revision: 2,
+        ),
+        expectedRevision: snapshot.revision,
+        actorId: 'admin',
+      ),
+      isFalse,
+    );
+    expect((await store.findProviderBinding(key, 'prometheus'))!.enabled,
+        isFalse);
+  });
 }
