@@ -52,10 +52,64 @@ class FakeResolver implements ScopedProviderResolver {
       throw UnimplementedError();
 }
 
+
+class _EventResolver implements ScopedProviderResolver {
+  _EventResolver(this.events);
+  final List<String> events;
+  @override
+  Future<MetricsProvider> metrics(TarsiusScope scope, String? providerId) async {
+    events.add('provider-resolved');
+    return _EventMetrics(events);
+  }
+  @override
+  Future<LogsProvider> logs(TarsiusScope scope, String? providerId) =>
+      throw UnimplementedError();
+  @override
+  Future<TracesProvider> traces(TarsiusScope scope, String? providerId) =>
+      throw UnimplementedError();
+}
+
+class _EventMetrics implements MetricsProvider {
+  _EventMetrics(this.events);
+  final List<String> events;
+  @override
+  Future<MetricsResult> queryMetrics(MetricsQuery query) async {
+    events.add('provider-query');
+    return const MetricsResult(series: []);
+  }
+}
+
 class FakeAudit implements GatewayAuditSink {
   final records = <GatewayAuditRecord>[];
   @override
   Future<void> record(GatewayAuditRecord record) async => records.add(record);
+}
+
+
+class CheckpointGuard
+    implements GatewayAuthorizationGuard, GatewayExecutionAuthorizationGuard {
+  CheckpointGuard(this.events);
+  final List<String> events;
+  @override
+  Future<bool> isAuthorized({
+    required Principal principal,
+    required Permission permission,
+    required TarsiusScope scope,
+  }) async {
+    events.add('initial-authorization');
+    return true;
+  }
+
+  @override
+  Future<bool> isAuthorizedForExecution({
+    required Principal principal,
+    required Permission permission,
+    required TarsiusScope scope,
+    required String? providerId,
+  }) async {
+    events.add('execution-checkpoint');
+    return true;
+  }
 }
 
 Principal principalFor(TarsiusScope allowedScope) => Principal(
@@ -85,6 +139,36 @@ void main() {
       audit: audit,
       clock: () => now,
     );
+  });
+
+
+  test('rechecks authorization after provider resolution before dispatch', () async {
+    final events = <String>[];
+    final guardedGateway = MonitoringQueryGateway(
+      authenticator: FakeAuthenticator(principalFor(scope)),
+      providers: _EventResolver(events),
+      audit: audit,
+      authorizationGuard: CheckpointGuard(events),
+      clock: () => now,
+    );
+
+    await guardedGateway.queryMetrics(
+      bearerToken: 'valid',
+      scope: scope,
+      providerId: 'prom-primary',
+      query: MetricsQuery(
+        expression: 'up',
+        range: queryRange,
+        step: const Duration(seconds: 15),
+      ),
+    );
+
+    expect(events, [
+      'initial-authorization',
+      'provider-resolved',
+      'execution-checkpoint',
+      'provider-query',
+    ]);
   });
 
   test('rejects missing and invalid bearer tokens', () async {
