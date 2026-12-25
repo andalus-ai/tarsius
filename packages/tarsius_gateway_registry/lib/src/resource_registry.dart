@@ -352,7 +352,7 @@ class GatewayResourceRegistry {
       key,
       providerId: providerId,
     );
-    _validateEnvironmentSnapshot(snapshot);
+    _validateEnvironmentSnapshot(key, snapshot);
     if (providerId == null) return;
     final binding = snapshot.providerBinding;
     if (binding == null ||
