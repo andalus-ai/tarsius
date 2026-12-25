@@ -31,6 +31,19 @@ abstract interface class GatewayAuthorizationGuard {
   });
 }
 
+/// Optional final authorization checkpoint. It is invoked after provider
+/// resolution and immediately before the upstream query is dispatched.
+/// Implementations must re-read authoritative grant and target-binding state;
+/// this is a point-in-time check, not cancellation of an already dispatched call.
+abstract interface class GatewayExecutionAuthorizationGuard {
+  Future<bool> isAuthorizedForExecution({
+    required Principal principal,
+    required Permission permission,
+    required TarsiusScope scope,
+    required String? providerId,
+  });
+}
+
 abstract interface class ScopedProviderResolver {
   Future<MetricsProvider> metrics(TarsiusScope scope, String? providerId);
   Future<LogsProvider> logs(TarsiusScope scope, String? providerId);
@@ -188,6 +201,37 @@ class MonitoringQueryGateway {
     }
   }
 
+  Future<void> _checkExecutionAuthorization({
+    required Principal principal,
+    required Permission permission,
+    required TarsiusScope scope,
+    required String? providerId,
+  }) async {
+    final guard = _authorizationGuard;
+    if (guard == null) return;
+    try {
+      final allowed = guard is GatewayExecutionAuthorizationGuard
+          ? await guard.isAuthorizedForExecution(
+              principal: principal,
+              permission: permission,
+              scope: scope,
+              providerId: providerId,
+            ).timeout(_policy.requestTimeout)
+          : await guard.isAuthorized(
+              principal: principal,
+              permission: permission,
+              scope: scope,
+            ).timeout(_policy.requestTimeout);
+      if (!allowed) throw const GatewayException('forbidden', 403);
+    } on GatewayException {
+      rethrow;
+    } on TimeoutException {
+      throw const GatewayException('authorization_unavailable', 503);
+    } on Exception {
+      throw const GatewayException('authorization_unavailable', 503);
+    }
+  }
+
   Future<T> _execute<T>({
     required Principal principal,
     required Permission permission,
@@ -275,8 +319,16 @@ class MonitoringQueryGateway {
       permission: Permission.metricsQuery,
       scope: scope,
       providerId: providerId,
-      action: () async =>
-          (await _providers.metrics(scope, providerId)).queryMetrics(query),
+      action: () async {
+        final provider = await _providers.metrics(scope, providerId);
+        await _checkExecutionAuthorization(
+          principal: principal,
+          permission: Permission.metricsQuery,
+          scope: scope,
+          providerId: providerId,
+        );
+        return provider.queryMetrics(query);
+      },
     );
   }
 
@@ -299,8 +351,16 @@ class MonitoringQueryGateway {
       permission: Permission.logsQuery,
       scope: scope,
       providerId: providerId,
-      action: () async =>
-          (await _providers.logs(scope, providerId)).queryLogs(query),
+      action: () async {
+        final provider = await _providers.logs(scope, providerId);
+        await _checkExecutionAuthorization(
+          principal: principal,
+          permission: Permission.logsQuery,
+          scope: scope,
+          providerId: providerId,
+        );
+        return provider.queryLogs(query);
+      },
     );
   }
 
@@ -323,8 +383,16 @@ class MonitoringQueryGateway {
       permission: Permission.tracesQuery,
       scope: scope,
       providerId: providerId,
-      action: () async =>
-          (await _providers.traces(scope, providerId)).queryTraces(query),
+      action: () async {
+        final provider = await _providers.traces(scope, providerId);
+        await _checkExecutionAuthorization(
+          principal: principal,
+          permission: Permission.tracesQuery,
+          scope: scope,
+          providerId: providerId,
+        );
+        return provider.queryTraces(query);
+      },
     );
   }
 }
