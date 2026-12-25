@@ -235,6 +235,35 @@ void main() {
     await cancellation.close();
   });
 
+
+  test('signals provider cancellation when the gateway deadline expires', () async {
+    final provider = _CancellableMetrics();
+    final guardedGateway = MonitoringQueryGateway(
+      authenticator: FakeAuthenticator(principalFor(scope)),
+      providers: _CancellableResolver(provider),
+      audit: audit,
+      policy: const GatewayPolicy(requestTimeout: Duration(milliseconds: 30)),
+      clock: () => DateTime.now().toUtc(),
+    );
+
+    await expectLater(
+      guardedGateway.queryMetrics(
+        bearerToken: 'valid',
+        scope: scope,
+        query: MetricsQuery(
+          expression: 'up',
+          range: TimeRange(
+            from: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+            to: DateTime.now().toUtc(),
+          ),
+          step: const Duration(seconds: 15),
+        ),
+      ),
+      throwsA(isA<GatewayException>().having((e) => e.code, 'code', 'upstream_timeout')),
+    );
+    await provider.cancelled.future;
+  });
+
   test('rejects missing and invalid bearer tokens', () async {
     await expectLater(
       gateway.queryMetrics(
