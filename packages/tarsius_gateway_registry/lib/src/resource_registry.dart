@@ -69,12 +69,38 @@ class GatewayProviderBinding {
   final int revision;
 }
 
+/// One consistent read of a resource path and optional exact provider binding.
+/// The store must produce all fields from one transaction/snapshot, not by
+/// composing independent reads that can observe different committed revisions.
+class GatewayAuthorizationSnapshot {
+  const GatewayAuthorizationSnapshot({
+    required this.organization,
+    required this.application,
+    required this.environment,
+    this.providerBinding,
+  });
+
+  final GatewayResourceRecord? organization;
+  final GatewayResourceRecord? application;
+  final GatewayResourceRecord? environment;
+  final GatewayProviderBinding? providerBinding;
+}
+
 /// Host persistence SPI. Implementations must use transactions, unique keys,
 /// foreign keys, and monotonic revisions. Conditional writes are compare-and-set:
 /// return false without changing data when the expected revision does not match
 /// (or when a create-only key already exists). The data mutation and its redacted
 /// audit/outbox event must commit atomically.
 abstract interface class GatewayResourceStore {
+  /// Reads the requested resource path, every ancestor, and (when supplied)
+  /// the exact provider binding from one consistent committed snapshot.
+  /// Missing resources are represented by null fields, not partial fallback
+  /// reads. A non-environment key must not return a provider binding.
+  Future<GatewayAuthorizationSnapshot> loadAuthorizationSnapshot(
+    GatewayResourceKey key, {
+    String? providerId,
+  });
+
   Future<GatewayResourceRecord?> findResource(GatewayResourceKey key);
 
   /// Insert only. Return false when the canonical key already exists.
@@ -237,22 +263,46 @@ class GatewayResourceRegistry {
     if (!key.isValid || !key.isEnvironment) {
       throw const GatewayRegistryException('invalid_resource_scope');
     }
-    final organization = await _requireActive(
-      GatewayResourceKey(organizationId: key.organizationId),
-    );
-    final application = await _requireActive(
-      GatewayResourceKey(
-        organizationId: key.organizationId,
-        applicationId: key.applicationId,
-      ),
-    );
-    final environment = await _requireActive(key);
-    if (organization.kind != GatewayResourceKind.organization ||
-        application.kind != GatewayResourceKind.application ||
-        environment.kind != GatewayResourceKind.environment) {
-      throw const GatewayRegistryException('resource_hierarchy_mismatch');
+    final snapshot = await _store.loadAuthorizationSnapshot(key);
+    _validateEnvironmentSnapshot(key, snapshot);
+  }
+
+  void _validateEnvironmentSnapshot(
+    GatewayResourceKey key,
+    GatewayAuthorizationSnapshot snapshot,
+  ) {
+    if (!_isActiveRecord(
+          snapshot.organization,
+          GatewayResourceKind.organization,
+          GatewayResourceKey(organizationId: key.organizationId),
+        ) ||
+        !_isActiveRecord(
+          snapshot.application,
+          GatewayResourceKind.application,
+          GatewayResourceKey(
+            organizationId: key.organizationId,
+            applicationId: key.applicationId,
+          ),
+        ) ||
+        !_isActiveRecord(
+          snapshot.environment,
+          GatewayResourceKind.environment,
+          key,
+        )) {
+      throw const GatewayRegistryException('resource_not_found_or_inactive');
     }
   }
+
+  bool _isActiveRecord(
+    GatewayResourceRecord? record,
+    GatewayResourceKind kind,
+    GatewayResourceKey expectedKey,
+  ) =>
+      record != null &&
+      record.key == expectedKey &&
+      record.kind == kind &&
+      record.status == GatewayResourceStatus.active &&
+      record.revision > 0;
 
   Future<void> registerProvider(
     GatewayResourceKey resource,
@@ -290,17 +340,26 @@ class GatewayResourceRegistry {
     TarsiusScope scope,
     String? providerId,
   ) async {
-    await validateScope(scope);
-    if (providerId == null) return;
-    final binding = await _store.findProviderBinding(
-      GatewayResourceKey(
-        organizationId: scope.organizationId,
-        applicationId: scope.applicationId,
-        environmentId: scope.environmentId,
-      ),
-      providerId,
+    final key = GatewayResourceKey(
+      organizationId: scope.organizationId,
+      applicationId: scope.applicationId,
+      environmentId: scope.environmentId,
     );
-    if (binding == null || !binding.enabled || binding.revision <= 0) {
+    if (!key.isValid || !key.isEnvironment) {
+      throw const GatewayRegistryException('invalid_resource_scope');
+    }
+    final snapshot = await _store.loadAuthorizationSnapshot(
+      key,
+      providerId: providerId,
+    );
+    _validateEnvironmentSnapshot(key, snapshot);
+    if (providerId == null) return;
+    final binding = snapshot.providerBinding;
+    if (binding == null ||
+        binding.resource != key ||
+        binding.providerId != providerId ||
+        !binding.enabled ||
+        binding.revision <= 0) {
       throw const GatewayRegistryException('provider_not_registered_for_scope');
     }
   }
@@ -362,31 +421,39 @@ class RegistryGatewayAuthorizationGuard implements GatewayAuthorizationGuard {
   }
 
   Future<bool> _hasActiveAnchors(RoleAssignment assignment) async {
+    if (assignment.organizationId == null) return assignment.isGlobal;
+    final key = GatewayResourceKey(
+      organizationId: assignment.organizationId!,
+      applicationId: assignment.applicationId,
+      environmentId: assignment.environmentId,
+    );
+    if (!key.isValid) return false;
     try {
-      if (assignment.organizationId == null) return assignment.isGlobal;
-      final organization = await _registry._requireActive(
-        GatewayResourceKey(organizationId: assignment.organizationId!),
-      );
-      if (organization.kind != GatewayResourceKind.organization) return false;
-
+      final snapshot = await _registry._store.loadAuthorizationSnapshot(key);
+      if (!_registry._isActiveRecord(
+        snapshot.organization,
+        GatewayResourceKind.organization,
+        GatewayResourceKey(organizationId: key.organizationId),
+      )) {
+        return false;
+      }
       if (assignment.applicationId == null) return true;
-      final application = await _registry._requireActive(
+      if (!_registry._isActiveRecord(
+        snapshot.application,
+        GatewayResourceKind.application,
         GatewayResourceKey(
-          organizationId: assignment.organizationId!,
-          applicationId: assignment.applicationId!,
+          organizationId: key.organizationId,
+          applicationId: key.applicationId,
         ),
-      );
-      if (application.kind != GatewayResourceKind.application) return false;
-
+      )) {
+        return false;
+      }
       if (assignment.environmentId == null) return true;
-      final environment = await _registry._requireActive(
-        GatewayResourceKey(
-          organizationId: assignment.organizationId!,
-          applicationId: assignment.applicationId,
-          environmentId: assignment.environmentId!,
-        ),
+      return _registry._isActiveRecord(
+        snapshot.environment,
+        GatewayResourceKind.environment,
+        key,
       );
-      return environment.kind == GatewayResourceKind.environment;
     } on GatewayRegistryException {
       return false;
     }

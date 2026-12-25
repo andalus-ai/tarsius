@@ -9,6 +9,37 @@ class MemoryResourceStore implements GatewayResourceStore {
   String _bindingKey(GatewayResourceKey key, String provider) =>
       '${key.organizationId}|${key.applicationId}|${key.environmentId}|$provider';
 
+  int authorizationSnapshotReads = 0;
+
+  @override
+  Future<GatewayAuthorizationSnapshot> loadAuthorizationSnapshot(
+    GatewayResourceKey key, {
+    String? providerId,
+  }) async {
+    authorizationSnapshotReads++;
+    final organization = resources[
+      GatewayResourceKey(organizationId: key.organizationId)
+    ];
+    final application = key.applicationId == null
+        ? null
+        : resources[GatewayResourceKey(
+            organizationId: key.organizationId,
+            applicationId: key.applicationId,
+          )];
+    final environment = key.environmentId == null
+        ? null
+        : resources[key];
+    final binding = providerId == null
+        ? null
+        : bindings[_bindingKey(key, providerId)];
+    return GatewayAuthorizationSnapshot(
+      organization: organization,
+      application: application,
+      environment: environment,
+      providerBinding: binding,
+    );
+  }
+
   @override
   Future<GatewayResourceRecord?> findResource(GatewayResourceKey key) async =>
       resources[key];
@@ -60,6 +91,58 @@ void main() {
   setUp(() {
     store = MemoryResourceStore();
     registry = GatewayResourceRegistry(store: store);
+  });
+
+  test('scope validation reads hierarchy from one authorization snapshot', () async {
+    await registry.registerOrganization('org', actorId: 'admin');
+    await registry.registerApplication('org', 'app', actorId: 'admin');
+    await registry.registerEnvironment('org', 'app', 'prod', actorId: 'admin');
+    store.authorizationSnapshotReads = 0;
+
+    await registry.validateScope(const TarsiusScope(
+      organizationId: 'org',
+      applicationId: 'app',
+      environmentId: 'prod',
+    ));
+
+    expect(store.authorizationSnapshotReads, 1);
+  });
+
+  test('provider validation reads hierarchy and exact binding together', () async {
+    await registry.registerOrganization('org', actorId: 'admin');
+    await registry.registerApplication('org', 'app', actorId: 'admin');
+    await registry.registerEnvironment('org', 'app', 'prod', actorId: 'admin');
+    const key = GatewayResourceKey(
+      organizationId: 'org',
+      applicationId: 'app',
+      environmentId: 'prod',
+    );
+    await registry.registerProvider(key, 'prometheus', actorId: 'admin');
+    store.authorizationSnapshotReads = 0;
+
+    await registry.validateProvider(const TarsiusScope(
+      organizationId: 'org',
+      applicationId: 'app',
+      environmentId: 'prod',
+    ), 'prometheus');
+
+    expect(store.authorizationSnapshotReads, 1);
+  });
+
+  test('snapshot rejects a hierarchy assembled with a missing ancestor', () async {
+    await registry.registerOrganization('org', actorId: 'admin');
+    await registry.registerApplication('org', 'app', actorId: 'admin');
+    await registry.registerEnvironment('org', 'app', 'prod', actorId: 'admin');
+    store.resources.remove(const GatewayResourceKey(organizationId: 'org'));
+
+    await expectLater(
+      registry.validateScope(const TarsiusScope(
+        organizationId: 'org',
+        applicationId: 'app',
+        environmentId: 'prod',
+      )),
+      throwsA(isA<GatewayRegistryException>()),
+    );
   });
 
   test('requires parents before registering descendants', () async {
