@@ -79,6 +79,35 @@ class _EventMetrics implements MetricsProvider {
   }
 }
 
+
+class _CancellableResolver implements ScopedProviderResolver {
+  _CancellableResolver(this.provider);
+  final _CancellableMetrics provider;
+  @override
+  Future<MetricsProvider> metrics(TarsiusScope scope, String? providerId) async => provider;
+  @override
+  Future<LogsProvider> logs(TarsiusScope scope, String? providerId) => throw UnimplementedError();
+  @override
+  Future<TracesProvider> traces(TarsiusScope scope, String? providerId) => throw UnimplementedError();
+}
+
+class _CancellableMetrics implements CancellableMetricsProvider {
+  final started = Completer<void>();
+  final cancelled = Completer<void>();
+  @override
+  Future<MetricsResult> queryMetrics(MetricsQuery query) async => const MetricsResult(series: []);
+  @override
+  Future<MetricsResult> queryMetricsWithContext(
+    MetricsQuery query,
+    GatewayExecutionContext context,
+  ) async {
+    started.complete();
+    await context.whenCancelled;
+    cancelled.complete();
+    throw const GatewayException('query_cancelled', 499);
+  }
+}
+
 class FakeAudit implements GatewayAuditSink {
   final records = <GatewayAuditRecord>[];
   @override
@@ -169,6 +198,41 @@ void main() {
       'execution-checkpoint',
       'provider-query',
     ]);
+  });
+
+
+  test('propagates caller cancellation to an opted-in provider', () async {
+    final provider = _CancellableMetrics();
+    final cancellation = StreamController<void>();
+    final guardedGateway = MonitoringQueryGateway(
+      authenticator: FakeAuthenticator(principalFor(scope)),
+      providers: _CancellableResolver(provider),
+      audit: audit,
+      clock: () => DateTime.now().toUtc(),
+    );
+
+    final request = guardedGateway.queryMetrics(
+      bearerToken: 'valid',
+      scope: scope,
+      cancellation: cancellation.stream,
+      query: MetricsQuery(
+        expression: 'up',
+        range: TimeRange(
+          from: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+          to: DateTime.now().toUtc(),
+        ),
+        step: const Duration(seconds: 15),
+      ),
+    );
+    await provider.started.future;
+    cancellation.add(null);
+
+    await expectLater(
+      request,
+      throwsA(isA<GatewayException>().having((e) => e.code, 'code', 'query_cancelled')),
+    );
+    await provider.cancelled.future;
+    await cancellation.close();
   });
 
   test('rejects missing and invalid bearer tokens', () async {
