@@ -15,5 +15,6 @@ export 'src/queries.dart';
 export 'src/rbac.dart';
 export 'src/query_template.dart';
 export 'src/scope.dart';
+export 'src/series_stats.dart';
 export 'src/signals.dart';
 export 'src/time_range.dart';

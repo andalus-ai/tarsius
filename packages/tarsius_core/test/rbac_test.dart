@@ -139,14 +139,14 @@ void main() {
       expect(
         c.can(
           Permission.dashboardsWrite,
-          scope('shared-app-id', 'prod', organization: 'org-a'),
+          scope: scope('shared-app-id', 'prod', organization: 'org-a'),
         ),
         isTrue,
       );
       expect(
         c.can(
           Permission.dashboardsWrite,
-          scope('shared-app-id', 'prod', organization: 'org-b'),
+          scope: scope('shared-app-id', 'prod', organization: 'org-b'),
         ),
         isFalse,
       );
@@ -164,14 +164,14 @@ void main() {
     expect(
       appOnly.can(
         Permission.dashboardsWrite,
-        scope('shared-app-id', 'prod', organization: 'org-a'),
+        scope: scope('shared-app-id', 'prod', organization: 'org-a'),
       ),
       isFalse,
     );
     expect(
       envOnly.can(
         Permission.dashboardsWrite,
-        scope('app-a', 'prod', organization: 'org-a'),
+        scope: scope('app-a', 'prod', organization: 'org-a'),
       ),
       isFalse,
     );
@@ -191,14 +191,14 @@ void main() {
     expect(
       c.can(
         Permission.metricsQuery,
-        scope('any-app', 'prod', organization: 'org-a'),
+        scope: scope('any-app', 'prod', organization: 'org-a'),
       ),
       isTrue,
     );
     expect(
       c.can(
         Permission.metricsQuery,
-        scope('any-app', 'prod', organization: 'org-b'),
+        scope: scope('any-app', 'prod', organization: 'org-b'),
       ),
       isFalse,
     );

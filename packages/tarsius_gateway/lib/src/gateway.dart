@@ -20,6 +20,17 @@ abstract interface class GatewayPrincipalDirectory {
 
 /// Resolves providers only within a server-authorized scope. Implementations
 /// must load connection secrets from server-side storage, never from requests.
+/// Optional asynchronous authorization guard for deployments whose grants
+/// must be checked against a live resource registry. Return false to deny.
+/// Implementations must fail closed when their backing store is unavailable.
+abstract interface class GatewayAuthorizationGuard {
+  Future<bool> isAuthorized({
+    required Principal principal,
+    required Permission permission,
+    required TarsiusScope scope,
+  });
+}
+
 abstract interface class ScopedProviderResolver {
   Future<MetricsProvider> metrics(TarsiusScope scope, String? providerId);
   Future<LogsProvider> logs(TarsiusScope scope, String? providerId);
@@ -113,12 +124,14 @@ class MonitoringQueryGateway {
     required GatewayAuthenticator authenticator,
     required ScopedProviderResolver providers,
     required GatewayAuditSink audit,
+    GatewayAuthorizationGuard? authorizationGuard,
     GatewayPolicy policy = const GatewayPolicy(),
     PrincipalConcurrencyLimiter? limiter,
     DateTime Function()? clock,
   })  : _authenticator = authenticator,
         _providers = providers,
         _audit = audit,
+        _authorizationGuard = authorizationGuard,
         _policy = policy,
         _limiter = limiter ??
             PrincipalConcurrencyLimiter(
@@ -129,6 +142,7 @@ class MonitoringQueryGateway {
   final GatewayAuthenticator _authenticator;
   final ScopedProviderResolver _providers;
   final GatewayAuditSink _audit;
+  final GatewayAuthorizationGuard? _authorizationGuard;
   final GatewayPolicy _policy;
   final PrincipalConcurrencyLimiter _limiter;
   final DateTime Function() _clock;
@@ -186,6 +200,24 @@ class MonitoringQueryGateway {
     String? reason;
     try {
       _authorize(principal, permission, scope);
+      final guard = _authorizationGuard;
+      if (guard != null) {
+        final bool allowed;
+        try {
+          allowed = await guard.isAuthorized(
+            principal: principal,
+            permission: permission,
+            scope: scope,
+          ).timeout(_policy.requestTimeout);
+        } on TimeoutException {
+          rethrow;
+        } on Exception {
+          throw const GatewayException('authorization_unavailable', 503);
+        }
+        if (!allowed) {
+          throw const GatewayException('forbidden', 403);
+        }
+      }
       final result = await _limiter.run(
         principal.id,
         () => action().timeout(_policy.requestTimeout),

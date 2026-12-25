@@ -1,6 +1,5 @@
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_gateway/tarsius_gateway.dart';
-import 'package:tarsius_providers/tarsius_providers.dart';
 
 enum GatewayResourceKind { organization, application, environment }
 
@@ -75,7 +74,8 @@ class GatewayProviderBinding {
 /// snapshot; mutations and audit/outbox records must commit atomically.
 abstract interface class GatewayResourceStore {
   Future<GatewayResourceRecord?> findResource(GatewayResourceKey key);
-  Future<void> putResource(GatewayResourceRecord record, {required String actorId});
+  Future<void> putResource(GatewayResourceRecord record,
+      {required String actorId});
   Future<void> setResourceStatus(
     GatewayResourceKey key,
     GatewayResourceStatus status, {
@@ -241,11 +241,13 @@ class GatewayResourceRegistry {
     required String actorId,
   }) async {
     _validateActor(actorId);
-    if (!GatewayResourceKey._validId(providerId) ||
-        !resource.isEnvironment) {
+    if (!GatewayResourceKey._validId(providerId) || !resource.isEnvironment) {
       throw const GatewayRegistryException('invalid_provider_binding');
     }
-    await _requireActive(resource);
+    final environment = await _requireActive(resource);
+    if (environment.kind != GatewayResourceKind.environment) {
+      throw const GatewayRegistryException('invalid_provider_resource_kind');
+    }
     final existing = await _store.findProviderBinding(resource, providerId);
     if (existing != null && existing.enabled) {
       throw const GatewayRegistryException('provider_binding_exists');
@@ -300,6 +302,74 @@ class GatewayResourceRegistry {
   }
 }
 
+
+/// Evaluates live Tarsius role grants against their resource anchors.
+///
+/// A grant scoped to an organization/application/environment is usable only
+/// while every referenced resource exists, is active, and has the expected
+/// kind. Invalid or stale grants are ignored; another independently valid
+/// matching grant may still authorize the request. Global grants remain
+/// platform-wide and do not require a tenant resource anchor.
+class RegistryGatewayAuthorizationGuard implements GatewayAuthorizationGuard {
+  RegistryGatewayAuthorizationGuard({required GatewayResourceRegistry registry})
+      : _registry = registry;
+
+  final GatewayResourceRegistry _registry;
+
+  @override
+  Future<bool> isAuthorized({
+    required Principal principal,
+    required Permission permission,
+    required TarsiusScope scope,
+  }) async {
+    for (final assignment in principal.assignments) {
+      final role = BuiltInRoles.byId(assignment.roleId);
+      if (role == null ||
+          !role.permissions.contains(permission) ||
+          !assignment.hasValidScopeHierarchy ||
+          !assignment.matches(scope)) {
+        continue;
+      }
+      // Platform-wide permissions are granted only by a global assignment.
+      if (permission.global && !assignment.isGlobal) continue;
+      if (assignment.isGlobal) return true;
+      if (await _hasActiveAnchors(assignment)) return true;
+    }
+    return false;
+  }
+
+  Future<bool> _hasActiveAnchors(RoleAssignment assignment) async {
+    try {
+      if (assignment.organizationId == null) return assignment.isGlobal;
+      final organization = await _registry._requireActive(
+        GatewayResourceKey(organizationId: assignment.organizationId!),
+      );
+      if (organization.kind != GatewayResourceKind.organization) return false;
+
+      if (assignment.applicationId == null) return true;
+      final application = await _registry._requireActive(
+        GatewayResourceKey(
+          organizationId: assignment.organizationId!,
+          applicationId: assignment.applicationId!,
+        ),
+      );
+      if (application.kind != GatewayResourceKind.application) return false;
+
+      if (assignment.environmentId == null) return true;
+      final environment = await _registry._requireActive(
+        GatewayResourceKey(
+          organizationId: assignment.organizationId!,
+          applicationId: assignment.applicationId,
+          environmentId: assignment.environmentId!,
+        ),
+      );
+      return environment.kind == GatewayResourceKind.environment;
+    } on GatewayRegistryException {
+      return false;
+    }
+  }
+}
+
 /// Decorates the gateway provider resolver. A role grant alone is insufficient:
 /// the requested tenant path and optional provider binding must also be valid.
 class RegistryScopedProviderResolver implements ScopedProviderResolver {
@@ -313,7 +383,8 @@ class RegistryScopedProviderResolver implements ScopedProviderResolver {
   final ScopedProviderResolver _delegate;
 
   @override
-  Future<MetricsProvider> metrics(TarsiusScope scope, String? providerId) async {
+  Future<MetricsProvider> metrics(
+      TarsiusScope scope, String? providerId) async {
     await _registry.validateProvider(scope, providerId);
     return _delegate.metrics(scope, providerId);
   }

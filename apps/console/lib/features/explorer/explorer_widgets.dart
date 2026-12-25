@@ -44,6 +44,9 @@ class ExplorerBar extends StatelessWidget {
     required this.onWindow,
     required this.onRun,
     this.extra,
+    this.history = const [],
+    this.onPickHistory,
+    this.onAddToDashboard,
   });
 
   final TextEditingController controller;
@@ -52,6 +55,13 @@ class ExplorerBar extends StatelessWidget {
   final ValueChanged<Duration> onWindow;
   final VoidCallback onRun;
   final Widget? extra;
+
+  /// Recent queries (newest first); the menu is shown when [onPickHistory] is set.
+  final List<String> history;
+  final ValueChanged<String>? onPickHistory;
+
+  /// Shown only when non-null (the host decides who may use it).
+  final VoidCallback? onAddToDashboard;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -74,6 +84,33 @@ class ExplorerBar extends StatelessWidget {
             ),
           ),
         ),
+        if (onPickHistory != null)
+          PopupMenuButton<String>(
+            tooltip: history.isEmpty
+                ? 'No recent queries yet'
+                : 'Recent queries',
+            enabled: history.isNotEmpty,
+            icon: const Icon(Icons.history),
+            onSelected: onPickHistory,
+            itemBuilder: (_) => [
+              for (final q in history)
+                PopupMenuItem(
+                  value: q,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Text(
+                      q,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         WindowDropdown(value: window, onChanged: onWindow),
         if (extra != null) extra!,
         FilledButton.icon(
@@ -81,6 +118,12 @@ class ExplorerBar extends StatelessWidget {
           icon: const Icon(Icons.play_arrow),
           label: const Text('Run'),
         ),
+        if (onAddToDashboard != null)
+          OutlinedButton.icon(
+            onPressed: onAddToDashboard,
+            icon: const Icon(Icons.dashboard_customize_outlined),
+            label: const Text('Add to dashboard'),
+          ),
       ],
     ),
   );

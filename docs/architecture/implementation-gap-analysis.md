@@ -1,6 +1,6 @@
 # Tarsius Implementation Gap Analysis
 
-Audit date: 2026-12-21
+Audit date: 2026-12-25
 Baseline: source review of current `main`; this is a qualitative architecture audit, not a runtime verification.
 Scope: repository tree, architecture docs, and selected core/provider/embed/persistence/alerting contracts.
 
@@ -37,16 +37,16 @@ The HTTP provider base sends bearer tokens from client-side provider configurati
 
 Impact: backend endpoints may be exposed; CORS is not authorization; client-held credentials can be extracted; direct provider access bypasses Tarsius RBAC.
 
-Direction: authenticated server-side query gateway; local gateway for self-hosted/hybrid; provider secrets remain server-side.
+Direction: complete the authenticated server-side query gateway with concrete durable directory/resource/audit adapters; local gateway for self-hosted/hybrid; provider secrets remain server-side.
 
-A transport-neutral query SPI, dashboard/embed remote routing, a pure-Dart HTTP client adapter, and a framework-neutral server gateway application service are implemented. The gateway enforces trusted-principal RBAC checks, query bounds, scoped provider resolution, process-local concurrency limits, upstream timeouts, and redacted audit records. An optional Shelf HTTP binding now maps the HTTP client contract to the framework-neutral gateway with bounded request parsing and safe response mapping. An optional OAuth 2.0 introspection adapter validates active status, issuer, API audience, expiry and not-before claims. An optional OIDC adapter performs discovery, local JWT signature verification against a bounded JWKS cache, and unknown-key refresh for rotation. Both resolve issuer + subject through the shared `GatewayPrincipalDirectory` SPI; Tarsius roles are never copied from token claims. Authorization-code/PKCE login and refresh-token lifecycle remain outside these gateway packages. Secret-backed provider resolver, resource-grant validation, durable audit store, distributed quotas, JWT revocation strategy, and live HTTP-client integration tests remain outstanding. See [Authorized Monitoring Query Boundary](authorized-monitoring-query-boundary.md).
+A transport-neutral query SPI, dashboard/embed remote routing, a pure-Dart HTTP client adapter, and a framework-neutral server gateway application service are implemented. The gateway enforces trusted-principal RBAC checks, query bounds, scoped provider resolution, process-local concurrency limits, upstream timeouts, and redacted audit records. An optional Shelf HTTP binding now maps the HTTP client contract to the framework-neutral gateway with bounded request parsing and safe response mapping. An optional OAuth 2.0 introspection adapter validates active status, issuer, API audience, expiry and not-before claims. An optional OIDC adapter performs discovery, local JWT signature verification against a bounded JWKS cache, and unknown-key refresh for rotation. Both resolve issuer + subject through the shared `GatewayPrincipalDirectory` SPI; Tarsius roles are never copied from token claims. Authorization-code/PKCE login and refresh-token lifecycle remain outside these gateway packages. An optional persistent principal-directory service and tenant resource registry now exist as storage-neutral packages. Concrete transactional database adapters/migrations, a secret-backed provider resolver, resource-level grants beyond the current tenant hierarchy, durable audit/outbox storage, distributed quotas, JWT revocation strategy, and live HTTP-client integration tests remain outstanding. See [Authorized Monitoring Query Boundary](authorized-monitoring-query-boundary.md).
 
 ### C. Tenant/resource model — partial
 TarsiusScope models organization/application/environment. RoleAssignment adds optional organization/application/environment scoping. No complete first-class tenant, deployment, service, component or resource registry exists in the inspected core model.
 
 Impact: organization may carry too much meaning; multiple deployments and service-level authorization are not fully represented; UI scope is not tenant isolation.
 
-Direction: additive domain evolution. Keep TarsiusScope as view/query context, not the complete security model.
+Direction: additive domain evolution. The optional gateway resource registry validates the current organization/application/environment hierarchy and provider bindings. Keep TarsiusScope as view/query context, not the complete security model; service/component resource grants and deployment identity remain future extensions.
 
 ### D. Provider registry — partial
 Signal-specific interfaces are a good design. Provider resolution currently chooses the first registered provider implementing the requested type for @metrics/@logs/@traces. This depends on registration order unless deliberately controlled.
@@ -76,12 +76,12 @@ Direction: additive, versioned declarative manifest with capability-specific con
 ### I. Persistence — local only
 The persistence package binds local state through key-value storage and debounce saving. It is not a multi-user repository or server-backed configuration service.
 
-Direction: preserve local mode; add remote repository interfaces/adapters, optimistic concurrency/versioning, schema migrations, conflict behavior, secret references, backup/restore and audit.
+Direction: preserve local mode. Gateway directory and resource registry now expose host-supplied durable store contracts, but no concrete SQL adapter or migration ships yet. Add remote repositories, optimistic concurrency/versioning, schema migrations, conflict behavior, secret references, backup/restore and audit.
 
 ### J. Authentication/authorization — partial, server adapter added
 Useful scoped permission concepts and client auth providers exist. The gateway now has optional OAuth 2.0 introspection and OIDC/JWKS JWT adapters. Introspection delegates cryptographic validation and revocation status to the authorization server; the JWKS adapter verifies signed JWT access tokens locally, with bounded key caching and refresh on unknown key IDs. Both check issuer/audience/time claims and map issuer + subject to a server-owned Tarsius principal. Neither provides browser login, refresh-token lifecycle, or immediate revocation for locally verified JWTs. Client checks cannot prevent direct backend access.
 
-Direction: trusted service identity; deny-by-default production embedding; JWT revocation strategy; durable audit; resource registry/grant validation; cross-tenant negative tests.
+Direction: trusted service identity and server-side principal directory are implemented as storage-neutral services; the tenant resource registry validates hierarchical resource existence and provider bindings. Remaining: concrete durable stores/migrations, deny-by-default production embedding, JWT revocation strategy, durable audit, finer resource grants, and cross-tenant negative tests against a real database.
 
 ### K. Alerting/incident lifecycle — prototype, durability gaps
 The pure-Dart engine is separated from Flutter and has tests. The UI evaluates with a client-side timer and incident history is local. This is not a reliable distributed evaluator.
@@ -121,10 +121,36 @@ from the repository); `tenun` is pinned to `ref: main`, so builds are not reprod
 is for `tenun` to declare `tenun_core` with the same git source, which removes the need for overrides; analyze and
 test jobs have still not been observed passing.
 
+CI run evidence (GitHub Actions, inspected 2026-12-23): the runs now execute, and the remaining failures are
+reproducible with the analyzer rather than environmental.
+
+- **Resolved upstream:** `flutter pub get` no longer fails for packages that depend on `tarsius_ui` (the `tenun`
+  git/hosted conflict); the `dependency_overrides` block is present where needed.
+- **Fixed in this change (found by running `dart analyze`, not visible from CI step names):** six calls in
+  `tarsius_core/test/rbac_test.dart` passed `scope` positionally to `can(permission, {scope})`, so that test file
+  did not compile; `tarsius_gateway_directory/test/principal_directory_test.dart` declared
+  `const now = DateTime.utc(...)` (not a const constructor), so it did not compile; unused imports in
+  `tarsius_gateway/test/gateway_test.dart` and `tarsius_gateway_registry/lib/src/resource_registry.dart` are
+  analyzer warnings, which fail `dart analyze`.
+- **Fixed in this change:** ten packages' `analysis_options.yaml` include `package:flutter_lints/flutter.yaml`
+  but did not declare it, which is an `include_file_not_found` warning and fails both analyzers; format drift in
+  dashboard, gateway, gateway_directory and gateway_registry.
+- **Still open:** `flutter analyze` results for dashboard, embed and Alhambra cannot be reproduced without the
+  Flutter SDK (infos are fatal by default in `flutter analyze`, and `flutter_lints` will surface new ones); the
+  `Test OIDC JWKS authenticator` step in the gateway workflow fails for a reason that is not visible without the job
+  log; formatting drift will recur until a pre-commit or CI-side formatter is adopted.
+
 ### N. Console UX — implemented, tests written but not executed in the authoring environment
 Implemented: dashboard-wide time range, panel menu (full screen, explore hand-off, copy query), stat trend
 caption, refresh timestamp, labelled scope selectors, responsive navigation with alert badge, empty-dashboard
 prompt, persisted theme mode, provider editing.
+
+Explorers (second pass): per-series statistics table with show/hide and stable colours, CSV copy, log text
+filter, session query history, and an "Add to dashboard" flow that turns an explorer query into a panel through
+the editor (nothing is created until the editor is confirmed). The statistics and CSV logic live in
+`tarsius_core` (`seriesStats`, `seriesToCsv`) and are unit-tested; the widgets have widget tests. Remaining
+explorer gaps: query history is session-only and there are no saved queries; CSV is copy-to-clipboard only (no
+file download); traces have no detail/waterfall view; logs have no context expansion or live tail.
 
 Remaining: no golden or device-level visual tests; accessibility semantics exist for stat tiles only (charts,
 gauges and status badges still need labels and keyboard traversal review); the dashboard time range and
