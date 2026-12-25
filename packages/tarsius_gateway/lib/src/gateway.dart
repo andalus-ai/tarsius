@@ -324,11 +324,18 @@ class MonitoringQueryGateway {
       if (guard != null) {
         final bool allowed;
         try {
-          allowed = await guard.isAuthorized(
-            principal: principal,
-            permission: permission,
-            scope: scope,
-          ).timeout(_policy.requestTimeout);
+          allowed = await Future.any<bool>([
+            guard.isAuthorized(
+              principal: principal,
+              permission: permission,
+              scope: scope,
+            ),
+            context.whenCancelled.then<bool>(
+              (_) => throw const GatewayException('query_cancelled', 499),
+            ),
+          ]).timeout(context.remaining);
+        } on GatewayException {
+          rethrow;
         } on TimeoutException {
           rethrow;
         } on Exception {
