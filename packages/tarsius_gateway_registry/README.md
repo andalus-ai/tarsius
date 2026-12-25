@@ -34,7 +34,7 @@ final gateway = MonitoringQueryGateway(
 );
 ```
 
-The resolver wrapper validates target tenant existence and provider ownership before resolving any provider. The authorization guard independently checks that matching role assignments are anchored to active resources. Use both: the resolver protects the requested target, while the guard prevents stale grants from authorizing after referenced resources are disabled or deleted. Global permissions still require a global assignment.
+The resolver wrapper validates target tenant existence and provider ownership before resolving any provider. The authorization guard independently checks that matching role assignments are anchored to active resources. `RegistryGatewayAuthorizationGuard` also implements `GatewayExecutionAuthorizationGuard`: after provider resolution, the gateway rechecks the grant anchors and exact provider binding immediately before dispatching the upstream query. Use both wrappers: the resolver protects the requested target, while the guard prevents stale grants from authorizing after referenced resources are disabled or deleted. Global permissions still require a global assignment.
 
 ## Persistence contract
 
