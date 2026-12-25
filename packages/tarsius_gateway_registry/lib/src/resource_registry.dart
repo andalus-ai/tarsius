@@ -347,6 +347,19 @@ class GatewayResourceRegistry {
     }
   }
 
+  Future<GatewayResourceRecord> _requireActive(GatewayResourceKey key) async {
+    if (!key.isValid) {
+      throw const GatewayRegistryException('invalid_resource_key');
+    }
+    final record = await _store.findResource(key);
+    if (record == null ||
+        record.status != GatewayResourceStatus.active ||
+        record.revision <= 0) {
+      throw const GatewayRegistryException('resource_not_found_or_inactive');
+    }
+    return record;
+  }
+
   static void _validateActor(String actorId) {
     if (actorId.trim().isEmpty || actorId.length > 512) {
       throw const GatewayRegistryException('invalid_actor_id');
