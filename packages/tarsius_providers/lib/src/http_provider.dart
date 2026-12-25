@@ -64,6 +64,11 @@ abstract class HttpTelemetryProvider implements TelemetryProvider {
     }
 
     final subscription = context.cancellation.listen((_) => requestAbort());
+    // A broadcast cancellation event may have fired just before this
+    // subscription was attached. Recheck the source of truth after listening.
+    if (context.isCancelled || context.remaining == Duration.zero) {
+      requestAbort();
+    }
     final timeout = Timer(context.remaining, requestAbort);
     try {
       final request = http.AbortableRequest(
