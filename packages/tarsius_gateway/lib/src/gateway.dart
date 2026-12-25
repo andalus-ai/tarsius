@@ -275,6 +275,7 @@ class MonitoringQueryGateway {
     required Permission permission,
     required TarsiusScope scope,
     required String? providerId,
+    required GatewayExecutionContext context,
   }) async {
     final guard = _authorizationGuard;
     if (guard == null) return;
@@ -420,6 +421,7 @@ class MonitoringQueryGateway {
           permission: Permission.metricsQuery,
           scope: scope,
           providerId: providerId,
+          context: context,
         );
         context.throwIfCancelled();
         return provider is CancellableMetricsProvider
