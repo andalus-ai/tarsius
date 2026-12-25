@@ -61,7 +61,7 @@ class GatewayExecutionContext {
 
   /// Throws when cancellation has already been requested or the deadline passed.
   void throwIfCancelled() {
-    if (_isCancelled || !DateTime.now().toUtc().isBefore(deadline)) {
+    if (_isCancelled) {
       throw const GatewayException('query_cancelled', 499);
     }
   }
