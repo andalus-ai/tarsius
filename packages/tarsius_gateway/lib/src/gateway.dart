@@ -52,10 +52,13 @@ class GatewayExecutionContext {
 
   final DateTime deadline;
   final DateTime Function() _clock;
-  Duration get remaining => deadline.difference(_clock().toUtc()).isNegative
-      ? Duration.zero
-      : deadline.difference(_clock().toUtc());
-  final StreamController<void> _cancellation = StreamController<void>.broadcast();
+  Duration get remaining {
+    final value = deadline.difference(_clock().toUtc());
+    return value.isNegative ? Duration.zero : value;
+  }
+
+  final StreamController<void> _cancellation =
+      StreamController<void>.broadcast();
   final Completer<void> _cancelled = Completer<void>();
   bool _isCancelled = false;
 
@@ -63,10 +66,13 @@ class GatewayExecutionContext {
   Future<void> get whenCancelled => _cancelled.future;
   bool get isCancelled => _isCancelled;
 
-  /// Throws when cancellation has already been requested or the deadline passed.
+  /// Throws a safe gateway exception when cancellation or the deadline applies.
   void throwIfCancelled() {
-    if (_isCancelled || !_clock().toUtc().isBefore(deadline)) {
+    if (_isCancelled) {
       throw const GatewayException('query_cancelled', 499);
+    }
+    if (!_clock().toUtc().isBefore(deadline)) {
+      throw const GatewayException('upstream_timeout', 504);
     }
   }
 
@@ -284,7 +290,7 @@ class MonitoringQueryGateway {
               principal: principal,
               permission: permission,
               scope: scope,
-            ).timeout(_policy.requestTimeout);
+            ).timeout(context.remaining);
       if (!allowed) throw const GatewayException('forbidden', 403);
     } on GatewayException {
       rethrow;
@@ -310,7 +316,8 @@ class MonitoringQueryGateway {
       started.add(_policy.requestTimeout),
       _clock,
     );
-    final cancellationSubscription = cancellation?.listen((_) => context._cancel());
+    final cancellationSubscription =
+        cancellation?.listen((_) => context._cancel(), onError: (_) => context._cancel());
     try {
       _authorize(principal, permission, scope);
       final guard = _authorizationGuard;
@@ -339,7 +346,7 @@ class MonitoringQueryGateway {
           context.whenCancelled.then<T>(
             (_) => throw const GatewayException('query_cancelled', 499),
           ),
-        ]).timeout(_policy.requestTimeout),
+        ]).timeout(context.remaining),
       );
       outcome = 'success';
       return result;
