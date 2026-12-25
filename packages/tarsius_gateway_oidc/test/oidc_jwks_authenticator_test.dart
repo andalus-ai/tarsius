@@ -99,6 +99,8 @@ void main() {
   });
 
   test('rejects discovery issuer mismatch and insecure JWKS URI', () async {
+    final signingKey = JsonWebKey.generate('RS256', keyBitLength: 2048);
+    final token = await _signedToken(signingKey, 'key-1', expiry);
     final mismatch = _auth(
       MockClient((_) async => _json({
             'issuer': 'https://other.example/',
@@ -108,7 +110,7 @@ void main() {
       now,
     );
     await expectLater(
-      mismatch.authenticate(_unsignedToken({'alg': 'RS256', 'kid': 'key-1'})),
+      mismatch.authenticate(token),
       throwsA(isA<GatewayException>()
           .having((e) => e.code, 'code', 'identity_metadata_invalid')),
     );
@@ -123,7 +125,7 @@ void main() {
       now,
     );
     await expectLater(
-      insecure.authenticate(_unsignedToken({'alg': 'RS256', 'kid': 'key-1'})),
+      insecure.authenticate(token),
       throwsA(isA<GatewayException>()
           .having((e) => e.code, 'code', 'identity_metadata_invalid')),
     );
@@ -151,13 +153,15 @@ void main() {
   });
 
   test('fails closed when discovery or JWKS service is unavailable', () async {
+    final signingKey = JsonWebKey.generate('RS256', keyBitLength: 2048);
+    final token = await _signedToken(signingKey, 'key-1', expiry);
     final auth = _auth(
       MockClient((_) async => http.Response('unavailable', 503)),
       _Directory(null),
       now,
     );
     await expectLater(
-      auth.authenticate(_unsignedToken({'alg': 'RS256', 'kid': 'key-1'})),
+      auth.authenticate(token),
       throwsA(isA<GatewayException>()
           .having((e) => e.code, 'code', 'identity_provider_unavailable')),
     );
