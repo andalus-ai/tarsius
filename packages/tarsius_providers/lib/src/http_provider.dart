@@ -1,15 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:http/http.dart' as http;
 
 import 'errors.dart';
+import 'provider_execution_context.dart';
 
 /// Shared HTTP plumbing: URL building, auth header, error mapping, health.
 abstract class HttpTelemetryProvider implements TelemetryProvider {
   HttpTelemetryProvider(this.config, {http.Client? client})
-    : _client = client ?? http.Client(),
-      _ownsClient = client == null;
+      : _client = client ?? http.Client(),
+        _ownsClient = client == null;
 
   @override
   final ProviderConfig config;
@@ -26,29 +28,89 @@ abstract class HttpTelemetryProvider implements TelemetryProvider {
   }
 
   Map<String, String> get _headers => {
-    'Accept': 'application/json',
-    if ((config.bearerToken ?? '').isNotEmpty)
-      'Authorization': 'Bearer ${config.bearerToken}',
-  };
+        'Accept': 'application/json',
+        if ((config.bearerToken ?? '').isNotEmpty)
+          'Authorization': 'Bearer ${config.bearerToken}',
+      };
 
-  Future<String> getText(String path, [Map<String, String>? query]) async {
-    final res = await _client
-        .get(buildUri(path, query), headers: _headers)
-        .timeout(const Duration(seconds: 15));
-    if (res.statusCode < 200 || res.statusCode >= 300) {
-      final body = res.body.length > 200
-          ? res.body.substring(0, 200)
-          : res.body;
-      throw ProviderException('${config.name}: HTTP ${res.statusCode} $body');
+  Future<String> getText(String path, [Map<String, String>? query]) =>
+      _getText(path, query);
+
+  /// Sends a request that can be aborted independently of other requests made
+  /// through the shared client. Never closes the client to cancel one query.
+  Future<String> getTextWithContext(
+    String path,
+    ProviderExecutionContext context, [
+    Map<String, String>? query,
+  ]) =>
+      _getText(path, query, context: context);
+
+  Future<String> _getText(
+    String path,
+    Map<String, String>? query, {
+    ProviderExecutionContext? context,
+  }) async {
+    if (context == null) {
+      final response = await _client
+          .get(buildUri(path, query), headers: _headers)
+          .timeout(const Duration(seconds: 15));
+      return _decodeResponse(response.statusCode, response.body);
     }
-    return res.body;
+
+    context.throwIfCancelled();
+    final abort = Completer<void>();
+    void requestAbort() {
+      if (!abort.isCompleted) abort.complete();
+    }
+
+    final subscription = context.cancellation.listen((_) => requestAbort());
+    final timeout = Timer(context.remaining, requestAbort);
+    try {
+      final request = http.AbortableRequest(
+        'GET',
+        buildUri(path, query),
+        abortTrigger: abort.future,
+      )..headers.addAll(_headers);
+      try {
+        final response = await _client.send(request);
+        final body = await response.stream.bytesToString();
+        context.throwIfCancelled();
+        return _decodeResponse(response.statusCode, body);
+      } on http.RequestAbortedException {
+        context.throwIfCancelled();
+        throw ProviderException('${config.name}: HTTP request aborted.');
+      }
+    } finally {
+      timeout.cancel();
+      await subscription.cancel();
+    }
+  }
+
+  String _decodeResponse(int statusCode, String body) {
+    if (statusCode < 200 || statusCode >= 300) {
+      final excerpt = body.length > 200 ? body.substring(0, 200) : body;
+      throw ProviderException('${config.name}: HTTP $statusCode $excerpt');
+    }
+    return body;
   }
 
   Future<Map<String, dynamic>> getJson(
     String path, [
     Map<String, String>? query,
   ]) async {
-    final decoded = jsonDecode(await getText(path, query));
+    return _decodeJson(await getText(path, query));
+  }
+
+  Future<Map<String, dynamic>> getJsonWithContext(
+    String path,
+    ProviderExecutionContext context, [
+    Map<String, String>? query,
+  ]) async {
+    return _decodeJson(await getTextWithContext(path, context, query));
+  }
+
+  Map<String, dynamic> _decodeJson(String body) {
+    final decoded = jsonDecode(body);
     if (decoded is! Map<String, dynamic>) {
       throw ProviderException('${config.name}: unexpected response shape');
     }
