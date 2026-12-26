@@ -162,7 +162,10 @@ void main() {
     final record = await store.findByExternalIdentity(
       issuer: 'https://issuer.rollback.example',
       subject: (await pool.execute(
-        Sql.named('SELECT subject FROM tarsius_gateway_identity_links WHERE principal_id = @id'),
+        Sql.named(
+          'SELECT subject FROM tarsius_gateway_identity_links '
+          'WHERE principal_id = @id',
+        ),
         parameters: {'id': principalId},
       )).single[0] as String,
     );
