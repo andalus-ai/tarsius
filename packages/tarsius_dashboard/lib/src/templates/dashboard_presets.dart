@@ -37,6 +37,7 @@ class DashboardPresetCatalog {
     DashboardPreset(
       id: 'service-health',
       title: 'Service health',
+      version: 2,
       description: 'Availability, request volume, latency and error signals.',
       tags: ['service', 'golden-signals'],
       dashboard: DashboardDefinition(
@@ -68,7 +69,7 @@ class DashboardPresetCatalog {
           ),
           PanelDefinition(
             id: 'latency',
-            title: 'p95 latency',
+            title: 'p95 request latency',
             type: PanelType.timeSeries,
             unit: 's',
             query: QuerySpec(
