@@ -39,9 +39,18 @@ mixin _ResourceStoreMixin on _PostgresGatewayStoreBase
     return _pool.runTx((tx) async {
       if (key.isApplication || key.isEnvironment) {
         final parent = await tx.execute(
-          Sql.named(key.isApplication
-              ? 'SELECT status FROM tarsius_gateway_organizations WHERE organization_id = @org FOR UPDATE'
-              : 'SELECT status FROM tarsius_gateway_applications WHERE organization_id = @org AND application_id = @app FOR UPDATE'),
+          Sql.named(
+            key.isApplication
+                ? '''
+                  SELECT status FROM tarsius_gateway_organizations
+                  WHERE organization_id = @org FOR UPDATE
+                '''
+                : '''
+                  SELECT status FROM tarsius_gateway_applications
+                  WHERE organization_id = @org AND application_id = @app
+                  FOR UPDATE
+                ''',
+          ),
           parameters: _keyParameters(key),
         );
         if (parent.isEmpty || parent.single[0] != 'active') {
@@ -53,7 +62,9 @@ mixin _ResourceStoreMixin on _PostgresGatewayStoreBase
       final values = _resourceValues(key);
       final params = _keyParameters(key);
       final names = columns.split(', ');
-      final placeholders = names.map((name) => '@${_parameterName(name)}').join(', ');
+      final placeholders = names
+          .map((name) => '@${_parameterName(name)}')
+          .join(', ');
       final rows = await tx.execute(
         Sql.named('''
           INSERT INTO $table ($columns, status, revision)
@@ -203,7 +214,9 @@ mixin _ResourceStoreMixin on _PostgresGatewayStoreBase
     GatewayResourceKey resource,
     String providerId,
   ) async {
-    if (!resource.isEnvironment || providerId.trim().isEmpty || providerId.length > 512) {
+    if (!resource.isEnvironment ||
+        providerId.trim().isEmpty ||
+        providerId.length > 512) {
       throw ArgumentError('invalid_provider_binding');
     }
     final rows = await _pool.execute(
@@ -272,7 +285,8 @@ mixin _ResourceStoreMixin on _PostgresGatewayStoreBase
           : await tx.execute(
               Sql.named('''
                 UPDATE tarsius_gateway_provider_bindings
-                SET enabled = @enabled, revision = revision + 1, updated_at = now()
+                SET enabled = @enabled, revision = revision + 1,
+                      updated_at = now()
                 WHERE organization_id = @org AND application_id = @app
                   AND environment_id = @env AND provider_id = @provider
                   AND revision = @expected
