@@ -214,7 +214,8 @@ mixin _ResourceStoreMixin on _PostgresGatewayStoreBase
     GatewayResourceKey resource,
     String providerId,
   ) async {
-    if (!resource.isEnvironment ||
+    if (!resource.isValid ||
+        !resource.isEnvironment ||
         providerId.trim().isEmpty ||
         providerId.length > 512) {
       throw ArgumentError('invalid_provider_binding');
