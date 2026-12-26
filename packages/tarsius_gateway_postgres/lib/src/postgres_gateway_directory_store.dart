@@ -88,6 +88,10 @@ mixin _DirectoryStoreMixin on _PostgresGatewayStoreBase
       required DateTime at,
     }) {
       _validateActor(actorId);
+      _validateIdentity(issuer, subject);
+      if (principalId.trim().isEmpty || principalId.length > 512) {
+        throw ArgumentError.value(principalId, 'principalId');
+      }
       return _pool.runTx((tx) async {
         await tx.execute(
           Sql.named('''
@@ -132,6 +136,7 @@ mixin _DirectoryStoreMixin on _PostgresGatewayStoreBase
       required DateTime at,
     }) {
       _validateActor(actorId);
+      _validateIdentity(issuer, subject);
       return _pool.runTx((tx) async {
         final removed = await tx.execute(
           Sql.named('''
@@ -171,6 +176,7 @@ mixin _DirectoryStoreMixin on _PostgresGatewayStoreBase
       required DateTime at,
     }) {
       _validateActor(actorId);
+      _validatePrincipalId(principalId);
       return _pool.runTx((tx) async {
         final rows = await tx.execute(
           Sql.named('''
@@ -209,6 +215,8 @@ mixin _DirectoryStoreMixin on _PostgresGatewayStoreBase
       required DateTime at,
     }) {
       _validateActor(actorId);
+      _validatePrincipalId(principalId);
+      _validateAssignments(assignments);
       return _pool.runTx((tx) async {
         final principalRows = await tx.execute(
           Sql.named('''
