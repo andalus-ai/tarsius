@@ -31,6 +31,31 @@ the existing dashboard unchanged, preserving user edits. Hosts should ensure
 their configured providers support the selected signal kinds and metric names;
 unsupported queries are reported by the normal panel query path.
 
+
+
+### Versioned upgrades and customization safety
+
+Each catalog entry has an integer `version` (starting at `1`). Increment it
+when changing that preset's definition. Installing a preset persists its origin,
+version, and a serialized baseline of the catalog panels in
+`DashboardDefinition`; hosts must persist these fields with the dashboard
+JSON to retain safe upgrade support across sessions.
+
+`upgradePreset(presetId)` performs a three-way comparison between the
+previous baseline, the user's current panels, and the new catalog definition:
+
+- unchanged catalog panels adopt the new definition;
+- user-modified panels and user-added panels are retained;
+- unchanged panels removed from the catalog are removed, while customized
+  panels whose catalog counterpart was removed are retained;
+- dashboard name and description are never replaced by an upgrade;
+- repeat upgrades and downgrades are no-ops.
+
+Legacy installations without persisted baseline metadata are deliberately not
+upgraded automatically. Reinstalling them in place would risk losing edits;
+create a new preset copy to opt into future versioned upgrades. The upgrade
+report exposes updated, added, preserved, and removed panel counts.
+
 ## State and extension points
 
 - Override `userDashboardsProvider` at the composition root to restore saved
