@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/scope_state.dart';
@@ -19,7 +19,7 @@ class _Select extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: 190,
     child: DropdownButtonFormField<String>(
-      value: value,
+      initialValue: value,
       isExpanded: true,
       decoration: InputDecoration(
         labelText: label,
