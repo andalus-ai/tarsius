@@ -117,7 +117,7 @@ void main() {
       ),
       throwsA(isA<PgException>()),
     );
-  });
+  }, skip: databaseUrl == null ? 'DATABASE_URL not set' : false);
 
   test('assignment replacement rolls back revision and grants on FK failure',
       () async {
@@ -166,7 +166,7 @@ void main() {
     expect(record?.revision, 2);
     expect(record?.principal.assignments.single.organizationId,
         key.organizationId);
-  });
+  }, skip: databaseUrl == null ? 'DATABASE_URL not set' : false);
 
   test('resource revision compare-and-set permits exactly one writer',
       () async {
@@ -190,7 +190,7 @@ void main() {
     expect(writes.where((value) => !value).length, 1);
     final after = await store.findResource(key);
     expect(after!.revision, 2);
-  });
+  }, skip: databaseUrl == null ? 'DATABASE_URL not set' : false);
 
   test('authorization snapshot returns exact provider binding and ancestors',
       () async {
@@ -218,7 +218,7 @@ void main() {
     expect(snapshot.environment?.key, key);
     expect(snapshot.providerBinding?.providerId, binding.providerId);
     expect(snapshot.providerBinding?.enabled, isTrue);
-  });
+  }, skip: databaseUrl == null ? 'DATABASE_URL not set' : false);
 
   test('failed conditional writes do not append successful outbox events',
       () async {
