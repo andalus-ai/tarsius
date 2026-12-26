@@ -275,22 +275,32 @@ class MonitoringQueryGateway {
     required Permission permission,
     required TarsiusScope scope,
     required String? providerId,
+    required GatewayExecutionContext context,
   }) async {
     final guard = _authorizationGuard;
     if (guard == null) return;
     try {
-      final allowed = guard is GatewayExecutionAuthorizationGuard
-          ? await guard.isAuthorizedForExecution(
+      final executionGuard = guard;
+      final bool allowed;
+      if (executionGuard is GatewayExecutionAuthorizationGuard) {
+        final checkpoint = executionGuard as GatewayExecutionAuthorizationGuard;
+        allowed = await checkpoint
+            .isAuthorizedForExecution(
               principal: principal,
               permission: permission,
               scope: scope,
               providerId: providerId,
-            ).timeout(_policy.requestTimeout)
-          : await guard.isAuthorized(
+            )
+            .timeout(context.remaining);
+      } else {
+        allowed = await guard
+            .isAuthorized(
               principal: principal,
               permission: permission,
               scope: scope,
-            ).timeout(context.remaining);
+            )
+            .timeout(context.remaining);
+      }
       if (!allowed) throw const GatewayException('forbidden', 403);
     } on GatewayException {
       rethrow;
@@ -316,8 +326,10 @@ class MonitoringQueryGateway {
       started.add(_policy.requestTimeout),
       _clock,
     );
-    final cancellationSubscription =
-        cancellation?.listen((_) => context._cancel(), onError: (_) => context._cancel());
+    final cancellationSubscription = cancellation?.listen(
+      (_) => context._cancel(),
+      onError: (_) => context._cancel(),
+    );
     try {
       _authorize(principal, permission, scope);
       final guard = _authorizationGuard;
@@ -420,6 +432,7 @@ class MonitoringQueryGateway {
           permission: Permission.metricsQuery,
           scope: scope,
           providerId: providerId,
+          context: context,
         );
         context.throwIfCancelled();
         return provider is CancellableMetricsProvider
@@ -457,6 +470,7 @@ class MonitoringQueryGateway {
           permission: Permission.logsQuery,
           scope: scope,
           providerId: providerId,
+          context: context,
         );
         context.throwIfCancelled();
         return provider is CancellableLogsProvider
@@ -494,6 +508,7 @@ class MonitoringQueryGateway {
           permission: Permission.tracesQuery,
           scope: scope,
           providerId: providerId,
+          context: context,
         );
         context.throwIfCancelled();
         return provider is CancellableTracesProvider

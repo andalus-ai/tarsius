@@ -1,5 +1,6 @@
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_ui/tarsius_ui.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -95,7 +96,7 @@ class LogListView extends ConsumerWidget {
       final rows = _visible(r);
       return ListView.separated(
         itemCount: rows.length,
-        separatorBuilder: (_, __) => const Divider(height: 1),
+        separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, i) {
           final e = rows[i];
           final color = logLevelColor(context, e.level);
@@ -153,7 +154,7 @@ class EventListView extends ConsumerWidget {
         isEmpty: (r) => r.isEmpty,
         builder: (events) => ListView.separated(
           itemCount: events.length,
-          separatorBuilder: (_, __) => const Divider(height: 1),
+          separatorBuilder: (_, _) => const Divider(height: 1),
           itemBuilder: (context, i) {
             final e = events[i];
             final attrs = e.attributes.entries
@@ -219,7 +220,7 @@ class TraceListView extends ConsumerWidget {
           .fold<int>(1, (a, b) => b > a ? b : a);
       return ListView.separated(
         itemCount: r.traces.length,
-        separatorBuilder: (_, __) => const Divider(height: 1),
+        separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, i) {
           final t = r.traces[i];
           return Padding(

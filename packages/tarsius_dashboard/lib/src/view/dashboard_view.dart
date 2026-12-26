@@ -1,5 +1,6 @@
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_ui/tarsius_ui.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

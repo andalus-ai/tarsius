@@ -1,5 +1,3 @@
-library tarsius_dashboard;
-
 export 'src/panels/panel_decorator.dart';
 export 'src/panels/panel_menu.dart';
 export 'src/panels/panel_registry.dart';
