@@ -12,6 +12,7 @@ class DashboardPreset {
     required this.description,
     required this.dashboard,
     this.tags = const [],
+    this.version = 1,
   });
 
   final String id;
@@ -19,6 +20,9 @@ class DashboardPreset {
   final String description;
   final DashboardDefinition dashboard;
   final List<String> tags;
+
+  /// Increment when the catalog definition changes incompatibly or materially.
+  final int version;
 }
 
 /// Stable catalog of dashboards suitable for console, embedded and host apps.
@@ -265,6 +269,11 @@ class DashboardPresetCatalog {
       panels: source.panels
           .map((panel) => panel.copyWith())
           .toList(growable: true),
+      presetId: preset.id,
+      presetVersion: preset.version,
+      presetBaselinePanels: source.panels
+          .map((panel) => panel.copyWith())
+          .toList(growable: false),
     );
   }
 }
