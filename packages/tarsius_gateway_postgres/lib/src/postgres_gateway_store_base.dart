@@ -1,9 +1,9 @@
 part of tarsius_gateway_postgres;
 
 abstract class _PostgresGatewayStoreBase {
-_PostgresGatewayStoreBase({required Pool<void> pool}) : _pool = pool;
+  _PostgresGatewayStoreBase({required Pool<void> pool}) : _pool = pool;
 
-final Pool<void> _pool;
+  final Pool<void> _pool;
 
   Future<void> _appendEvent(
     Session tx, {
