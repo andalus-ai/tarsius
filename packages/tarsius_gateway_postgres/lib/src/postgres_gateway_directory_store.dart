@@ -4,7 +4,10 @@ mixin _DirectoryStoreMixin on _PostgresGatewayStoreBase
   implements GatewayDirectoryStore {
   /// Provisions an existing Tarsius principal. This is an administrative
   /// composition-root operation, not automatic identity-provider provisioning.
-  Future<void> provisionPrincipal(Principal principal, {required String actorId}) {
+  Future<void> provisionPrincipal(
+    Principal principal, {
+    required String actorId,
+  }) {
     _validateActor(actorId);
     _validatePrincipal(principal);
     return _pool.runTx((tx) async {
@@ -48,7 +51,8 @@ mixin _DirectoryStoreMixin on _PostgresGatewayStoreBase
               'organization', r.organization_id,
               'application', r.application_id,
               'environment', r.environment_id
-            ) ORDER BY r.role_id, r.organization_id, r.application_id, r.environment_id)
+             ) ORDER BY r.role_id, r.organization_id, r.application_id,
+              r.environment_id)
             FROM tarsius_gateway_role_assignments r
             WHERE r.principal_id = p.principal_id
           ), '[]'::jsonb)::text AS assignments
@@ -229,7 +233,10 @@ mixin _DirectoryStoreMixin on _PostgresGatewayStoreBase
       );
       if (principalRows.isEmpty) throw StateError('principal_not_found');
       await tx.execute(
-        Sql.named('DELETE FROM tarsius_gateway_role_assignments WHERE principal_id = @principal'),
+        Sql.named(
+          'DELETE FROM tarsius_gateway_role_assignments '
+          'WHERE principal_id = @principal',
+        ),
         parameters: {'principal': principalId},
       );
       for (final assignment in assignments) {
@@ -258,7 +265,8 @@ mixin _DirectoryStoreMixin on _PostgresGatewayStoreBase
     await tx.execute(
       Sql.named('''
         INSERT INTO tarsius_gateway_role_assignments
-          (principal_id, role_id, organization_id, application_id, environment_id)
+          (principal_id, role_id, organization_id, application_id,
+           environment_id)
         VALUES (@principal, @role, @organization, @application, @environment)
       '''),
       parameters: {
