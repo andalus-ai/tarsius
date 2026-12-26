@@ -1,5 +1,5 @@
 import 'package:alhambra_plugin_api/alhambra_plugin_api.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tarsius_embed/tarsius_embed.dart';
 
 /// Embeds an existing Tarsius dashboard as a compiled Alhambra plugin.
