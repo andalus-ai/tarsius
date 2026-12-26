@@ -3,24 +3,46 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_dashboard/tarsius_dashboard.dart';
 
+List<PanelDefinition> versionOnePanels(DashboardDefinition installed) =>
+    installed.panels.map((panel) {
+      if (panel.id == 'latency') return panel.copyWith(title: 'p95 latency');
+      return panel.copyWith();
+    }).toList();
+
+DashboardDefinition asVersionOne(DashboardDefinition installed) {
+  final baseline = versionOnePanels(installed);
+  return DashboardDefinition(
+    id: installed.id,
+    name: installed.name,
+    description: installed.description,
+    panels: baseline,
+    presetId: installed.presetId,
+    presetVersion: 1,
+    presetBaselinePanels: baseline,
+  );
+}
+
 void main() {
   group('preset upgrades', () {
-    test('updates catalog-owned panels and persists the new baseline', () {
+    test('updates changed catalog panels and persists the new baseline', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final notifier = container.read(userDashboardsProvider.notifier);
       final installed = notifier.installPreset('service-health');
-      final oldVersion = installed.copyWith(presetVersion: 0);
-      notifier.upsert(oldVersion);
+      notifier.upsert(asVersionOne(installed));
 
       final result = notifier.upgradePreset('service-health');
 
       expect(result.upgraded, isTrue);
-      expect(result.dashboard.presetVersion, 1);
-      expect(result.dashboard.presetBaselinePanels, hasLength(installed.panels.length));
+      expect(result.dashboard.presetVersion, 2);
+      expect(result.updatedPanels, 1);
+      expect(
+        result.dashboard.panels.singleWhere((p) => p.id == 'latency').title,
+        'p95 request latency',
+      );
       final restored = DashboardDefinition.fromJson(result.dashboard.toJson());
       expect(restored.presetId, 'service-health');
-      expect(restored.presetVersion, 1);
+      expect(restored.presetVersion, 2);
       expect(restored.presetBaselinePanels, hasLength(installed.panels.length));
     });
 
@@ -29,33 +51,36 @@ void main() {
       addTearDown(container.dispose);
       final notifier = container.read(userDashboardsProvider.notifier);
       final installed = notifier.installPreset('service-health');
+      final previous = asVersionOne(installed);
       final panels = [
-        installed.panels.first.copyWith(title: 'My availability'),
-        ...installed.panels.skip(1),
+        previous.panels.first.copyWith(title: 'My availability'),
+        ...previous.panels.skip(1),
         const PanelDefinition(
           id: 'my-custom-panel',
           title: 'Custom panel',
           type: PanelType.stat,
         ),
       ];
-      notifier.upsert(installed.copyWith(
-        presetVersion: 0,
-        panels: panels,
-      ));
+      notifier.upsert(previous.copyWith(panels: panels));
 
       final result = notifier.upgradePreset('service-health');
 
       expect(result.upgraded, isTrue);
       expect(result.dashboard.panels.first.title, 'My availability');
       expect(result.dashboard.panels.any((p) => p.id == 'my-custom-panel'), isTrue);
+      expect(result.dashboard.panels.singleWhere((p) => p.id == 'latency').title,
+          'p95 latency');
       expect(result.preservedPanels, 2);
+      expect(result.updatedPanels, 0);
     });
 
     test('does not downgrade or repeat an already applied upgrade', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final notifier = container.read(userDashboardsProvider.notifier);
-      notifier.installPreset('service-health');
+      final installed = notifier.installPreset('service-health');
+      notifier.upsert(asVersionOne(installed));
+
       final first = notifier.upgradePreset('service-health');
       final second = notifier.upgradePreset('service-health');
 
