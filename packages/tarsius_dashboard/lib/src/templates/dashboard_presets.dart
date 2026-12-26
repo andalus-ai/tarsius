@@ -132,8 +132,8 @@ class DashboardPresetCatalog {
             colSpan: 12,
             height: 320,
             query: QuerySpec(
-              kind: SignalKind.metrics,
-              expression: 'workflow.execution.completed{application="{{application}}",environment="{{environment}}"}',
+              kind: SignalKind.events,
+              expression: 'workflow.execution.completed',
               window: Duration(minutes: 60),
               limit: 50,
             ),
