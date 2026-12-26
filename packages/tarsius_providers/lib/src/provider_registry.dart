@@ -39,6 +39,54 @@ class ProviderRegistry {
     return p as T;
   }
 
+
+  /// Validates a query using the selected provider's optional validation SPI.
+  ///
+  /// A missing validator is reported as unsupported, not as a syntax error.
+  /// Validation never falls back to query execution.
+  Future<QueryValidationResult> validateQuery(
+    String? target,
+    QueryValidationRequest request,
+  ) async {
+    if (request.expression.trim().isEmpty) {
+      return QueryValidationResult.invalid(['Query expression is empty.']);
+    }
+
+    final resolvedTarget = target ?? '@${request.kind.name}';
+    final TelemetryProvider provider;
+    try {
+      provider = switch (request.kind) {
+        SignalKind.metrics =>
+          require<MetricsProvider>(resolvedTarget) as TelemetryProvider,
+        SignalKind.logs =>
+          require<LogsProvider>(resolvedTarget) as TelemetryProvider,
+        SignalKind.traces =>
+          require<TracesProvider>(resolvedTarget) as TelemetryProvider,
+        SignalKind.events => throw ProviderException(
+            'Operational event queries do not use telemetry providers.',
+          ),
+      };
+    } on ProviderException catch (error) {
+      return QueryValidationResult.invalid([error.message]);
+    }
+
+    if (provider is! QueryValidationProvider) {
+      return QueryValidationResult.unsupported(
+        'Provider "${provider.config.id}" does not expose query validation.',
+      );
+    }
+
+    try {
+      return await provider.validateQuery(request);
+    } catch (_) {
+      // Do not forward arbitrary adapter exceptions: they may contain URLs,
+      // credentials, request payloads or other sensitive backend details.
+      return QueryValidationResult.unavailable(
+        'The provider could not complete query validation.',
+      );
+    }
+  }
+
   void closeAll() {
     for (final p in _providers) {
       p.close();
