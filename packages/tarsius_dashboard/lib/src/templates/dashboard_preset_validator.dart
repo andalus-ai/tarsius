@@ -44,6 +44,7 @@ class DashboardPresetValidator {
     DashboardPreset preset, {
     required List<ProviderConfig> providers,
     bool eventStoreAvailable = true,
+    bool remoteQueryClientAvailable = false,
   }) {
     final issues = <DashboardPresetValidationIssue>[];
     for (final panel in preset.dashboard.panels) {
@@ -80,19 +81,37 @@ class DashboardPresetValidator {
 
       final capability = _capabilityFor(query.kind);
       if (capability == null) continue;
-      final candidates = query.providerId == null ||
-              query.providerId!.startsWith('@')
+      final target = query.providerId;
+      if (target != null &&
+          target.startsWith('@') &&
+          target != '@${query.kind.name}') {
+        issues.add(_issue(
+          panel,
+          'provider-alias-mismatch',
+          'Provider alias "$target" does not match the ${query.kind.name} signal.',
+        ));
+        continue;
+      }
+      if (remoteQueryClientAvailable) {
+        issues.add(_issue(
+          panel,
+          'remote-capability-unverified',
+          'The connected remote query client does not expose capability metadata; verify that the server can query ${query.kind.name}.',
+          severity: PresetIssueSeverity.warning,
+        ));
+        continue;
+      }
+      final candidates = target == null || target.startsWith('@')
           ? providers.where((provider) =>
               provider.type != ProviderType.events &&
               provider.type.capabilities.contains(capability))
-          : providers.where((provider) => provider.id == query.providerId);
+          : providers.where((provider) => provider.id == target);
 
       final matching = candidates.where(
         (provider) => provider.type.capabilities.contains(capability),
       );
       if (matching.isEmpty) {
-        final target = query.providerId;
-        issues.add(_issue(
+          issues.add(_issue(
           panel,
           'provider-capability-missing',
           target != null && !target.startsWith('@')
@@ -124,12 +143,14 @@ class DashboardPresetValidator {
   static DashboardPresetValidationIssue _issue(
     PanelDefinition panel,
     String code,
-    String message,
-  ) =>
+    String message, {
+    PresetIssueSeverity severity = PresetIssueSeverity.error,
+  }) =>
       DashboardPresetValidationIssue(
         panelId: panel.id,
         panelTitle: panel.title,
         code: code,
         message: message,
+        severity: severity,
       );
 }
