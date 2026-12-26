@@ -52,7 +52,6 @@ class FakeResolver implements ScopedProviderResolver {
       throw UnimplementedError();
 }
 
-
 class _EventResolver implements ScopedProviderResolver {
   _EventResolver(this.events);
   final List<String> events;
@@ -78,7 +77,6 @@ class _EventMetrics implements MetricsProvider {
     return const MetricsResult(series: []);
   }
 }
-
 
 class _CancellableResolver implements ScopedProviderResolver {
   _CancellableResolver(this.provider);
@@ -119,7 +117,6 @@ class FakeAudit implements GatewayAuditSink {
   @override
   Future<void> record(GatewayAuditRecord record) async => records.add(record);
 }
-
 
 class CheckpointGuard
     implements GatewayAuthorizationGuard, GatewayExecutionAuthorizationGuard {
@@ -176,7 +173,6 @@ void main() {
     );
   });
 
-
   test('rechecks authorization after provider resolution before dispatch', () async {
     final events = <String>[];
     final guardedGateway = MonitoringQueryGateway(
@@ -205,7 +201,6 @@ void main() {
       'provider-query',
     ]);
   });
-
 
   test('propagates caller cancellation to an opted-in provider', () async {
     final provider = _CancellableMetrics();
@@ -246,7 +241,6 @@ void main() {
     await provider.cancelled.future;
     await cancellation.close();
   });
-
 
   test(
     'signals provider cancellation when the gateway deadline expires',
