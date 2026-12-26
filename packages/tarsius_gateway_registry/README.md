@@ -52,9 +52,10 @@ monotonically inside the same transaction as the mutation and outbox insert.
 
 Soft deletion is represented by `GatewayResourceStatus.deleted`; do not reuse
 deleted IDs without an explicit host policy. The service deliberately does not
-choose a database or provide migrations. See
-[Gateway Resource Store Contract](../../docs/architecture/gateway-resource-store-contract.md)
-for adapter conformance and revocation requirements.
+choose a database. The optional `tarsius_gateway_postgres` package provides a
+PostgreSQL store and versioned migration. See [Gateway Resource Store
+Contract](../../docs/architecture/gateway-resource-store-contract.md) for
+adapter conformance and revocation requirements.
 
 The host must additionally ensure that disabling/deleting a parent prevents
 child access within its documented revocation bound. A guard and provider

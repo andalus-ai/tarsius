@@ -1,6 +1,6 @@
 # Tarsius Implementation Gap Analysis
 
-Audit date: 2026-12-25
+Audit date: 2026-12-26
 Baseline: source review of current `main`; this is a qualitative architecture audit, not a runtime verification.
 Scope: repository tree, architecture docs, and selected core/provider/embed/persistence/alerting contracts.
 
@@ -39,7 +39,7 @@ Impact: backend endpoints may be exposed; CORS is not authorization; client-held
 
 Direction: complete the authenticated server-side query gateway with concrete durable directory/resource/audit adapters; local gateway for self-hosted/hybrid; provider secrets remain server-side.
 
-A transport-neutral query SPI, dashboard/embed remote routing, a pure-Dart HTTP client adapter, and a framework-neutral server gateway application service are implemented. The gateway enforces trusted-principal RBAC checks, query bounds, scoped provider resolution, process-local concurrency limits, upstream timeouts, and redacted audit records. An optional Shelf HTTP binding now maps the HTTP client contract to the framework-neutral gateway with bounded request parsing and safe response mapping. An optional OAuth 2.0 introspection adapter validates active status, issuer, API audience, expiry and not-before claims. An optional OIDC adapter performs discovery, local JWT signature verification against a bounded JWKS cache, and unknown-key refresh for rotation. Both resolve issuer + subject through the shared `GatewayPrincipalDirectory` SPI; Tarsius roles are never copied from token claims. Authorization-code/PKCE login and refresh-token lifecycle remain outside these gateway packages. An optional persistent principal-directory service and tenant resource registry now exist as storage-neutral packages. Concrete transactional database adapters/migrations, a secret-backed provider resolver, resource-level grants beyond the current tenant hierarchy, durable audit/outbox storage, distributed quotas, JWT revocation strategy, and live HTTP-client integration tests remain outstanding. See [Authorized Monitoring Query Boundary](authorized-monitoring-query-boundary.md).
+A transport-neutral query SPI, dashboard/embed remote routing, a pure-Dart HTTP client adapter, and a framework-neutral server gateway application service are implemented. The gateway enforces trusted-principal RBAC checks, query bounds, scoped provider resolution, process-local concurrency limits, upstream timeouts, and redacted audit records. An optional Shelf HTTP binding now maps the HTTP client contract to the framework-neutral gateway with bounded request parsing and safe response mapping. An optional OAuth 2.0 introspection adapter validates active status, issuer, API audience, expiry and not-before claims. An optional OIDC adapter performs discovery, local JWT signature verification against a bounded JWKS cache, and unknown-key refresh for rotation. Both resolve issuer + subject through the shared `GatewayPrincipalDirectory` SPI; Tarsius roles are never copied from token claims. Authorization-code/PKCE login and refresh-token lifecycle remain outside these gateway packages. An optional persistent principal-directory service and tenant resource registry now exist as storage-neutral packages. An optional PostgreSQL adapter and migration now implement the existing directory and registry store contracts, including transactional outbox writes; its PostgreSQL integration workflow is pending verification. An outbox delivery worker, secret-backed provider resolver, resource-level grants beyond the current tenant hierarchy, distributed quotas, JWT revocation strategy, and live HTTP-client integration tests remain outstanding. See [Authorized Monitoring Query Boundary](authorized-monitoring-query-boundary.md).
 
 ### C. Tenant/resource model — partial
 TarsiusScope models organization/application/environment. RoleAssignment adds optional organization/application/environment scoping. No complete first-class tenant, deployment, service, component or resource registry exists in the inspected core model.
@@ -76,12 +76,12 @@ Direction: additive, versioned declarative manifest with capability-specific con
 ### I. Persistence — local only
 The persistence package binds local state through key-value storage and debounce saving. It is not a multi-user repository or server-backed configuration service.
 
-Direction: preserve local mode. Gateway directory and resource registry now expose host-supplied durable store contracts, but no concrete SQL adapter or migration ships yet. Add remote repositories, optimistic concurrency/versioning, schema migrations, conflict behavior, secret references, backup/restore and audit.
+Direction: preserve local mode. Gateway directory and resource registry expose storage-neutral contracts and now have an optional PostgreSQL adapter with relational migrations, conditional revisions, consistent authorization snapshots, and transactional audit/outbox writes. The adapter's integration workflow is not yet verified; outbox delivery, secret references, backup/restore operations and cross-replica revocation measurements remain host responsibilities.
 
 ### J. Authentication/authorization — partial, server adapter added
 Useful scoped permission concepts and client auth providers exist. The gateway now has optional OAuth 2.0 introspection and OIDC/JWKS JWT adapters. Introspection delegates cryptographic validation and revocation status to the authorization server; the JWKS adapter verifies signed JWT access tokens locally, with bounded key caching and refresh on unknown key IDs. Both check issuer/audience/time claims and map issuer + subject to a server-owned Tarsius principal. Neither provides browser login, refresh-token lifecycle, or immediate revocation for locally verified JWTs. Client checks cannot prevent direct backend access.
 
-Direction: trusted service identity and server-side principal directory are implemented as storage-neutral services; the tenant resource registry validates hierarchical resource existence and provider bindings. Remaining: concrete durable stores/migrations, deny-by-default production embedding, JWT revocation strategy, durable audit, finer resource grants, and cross-tenant negative tests against a real database.
+Direction: trusted service identity and server-side principal directory are implemented as storage-neutral services; the tenant resource registry validates hierarchical resource existence and provider bindings. Remaining: verified PostgreSQL integration CI, deny-by-default production embedding, outbox delivery and retention, JWT revocation strategy, finer resource grants, and measured cross-tenant revocation behavior across replicas.
 
 ### K. Alerting/incident lifecycle — prototype, durability gaps
 The pure-Dart engine is separated from Flutter and has tests. The UI evaluates with a client-side timer and incident history is local. This is not a reliable distributed evaluator.
@@ -94,7 +94,7 @@ No agent/gateway deployment artifacts, federation, configuration synchronization
 Direction: local data plane first, then authenticated federation. Local collection/query/alerting must remain operational while disconnected.
 
 ### M. CI/repository governance — partial
-GitHub Actions workflows now exist for the Alhambra adapter and its host example. Their existence does not establish that all packages are covered or that the latest runs have passed. A full repository CI matrix, dependency/release checks, and reproducible toolchain policy remain outstanding.
+GitHub Actions workflows now exist for the Alhambra adapter and its host example. Their existence does not establish that all packages are covered or that the latest runs have passed. A PostgreSQL 16 integration workflow now covers the optional gateway persistence adapter. A full repository CI matrix, dependency/release checks, and reproducible toolchain policy remain outstanding.
 
 Direction: maintain contributor rules; CI for all pure Dart and Flutter packages; format/analyze/tests/dependency checks; reproducible toolchain; web and supported desktop/mobile builds; release validation for independently consumable packages.
 

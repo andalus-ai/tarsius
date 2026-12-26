@@ -1,0 +1,74 @@
+name: Tarsius Gateway PostgreSQL
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+on:
+  pull_request:
+    paths:
+      - 'packages/tarsius_gateway_postgres/**'
+      - 'packages/tarsius_gateway_directory/**'
+      - 'packages/tarsius_gateway_registry/**'
+      - 'packages/tarsius_gateway/**'
+      - 'packages/tarsius_core/**'
+      - 'docs/architecture/gateway-*-contract.md'
+      - '.github/workflows/tarsius-gateway-postgres.yml'
+      - 'tools/ci/**'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/tarsius_gateway_postgres/**'
+      - 'packages/tarsius_gateway_directory/**'
+      - 'packages/tarsius_gateway_registry/**'
+      - 'packages/tarsius_gateway/**'
+      - 'packages/tarsius_core/**'
+      - 'docs/architecture/gateway-*-contract.md'
+      - '.github/workflows/tarsius-gateway-postgres.yml'
+      - 'tools/ci/**'
+  workflow_dispatch:
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tarsius_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tarsius_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/tarsius_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Apply schema migration
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -f packages/tarsius_gateway_postgres/migrations/001_gateway_control_plane.sql
+      - name: Resolve dependencies
+        working-directory: packages/tarsius_gateway_postgres
+        run: dart pub get
+      - name: Check formatting
+        working-directory: packages/tarsius_gateway_postgres
+        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Analyze
+        working-directory: packages/tarsius_gateway_postgres
+        run: bash "$GITHUB_WORKSPACE/tools/ci/analyze.sh" dart
+      - name: PostgreSQL integration tests
+        working-directory: packages/tarsius_gateway_postgres
+        run: bash "$GITHUB_WORKSPACE/tools/ci/test.sh" dart

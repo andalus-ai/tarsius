@@ -23,6 +23,7 @@ Flutter app.
 | `packages/tarsius_gateway_oidc` | no | OIDC discovery and JWKS-backed JWT access-token authenticator |
 | `packages/tarsius_gateway_directory` | no | Persistent principal-directory service and external identity-link lifecycle over a host storage adapter |
 | `packages/tarsius_gateway_registry` | no | Tenant resource registry and gateway provider-scope enforcement over a host storage adapter |
+| `packages/tarsius_gateway_postgres` | no | Optional PostgreSQL stores, migrations and transactional audit/outbox for the gateway control plane |
 | `packages/tarsius_gateway_shelf` | no | Optional Shelf HTTP binding for gateway routes |
 | `packages/tarsius_http_client` | no | Remote `MonitoringQueryClient` HTTP adapter |
 | `packages/tarsius_core` | no | Domain model, query contracts, provider & extension SPIs |
