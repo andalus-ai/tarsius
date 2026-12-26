@@ -1,6 +1,6 @@
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_ui/tarsius_ui.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'panel_menu.dart';
 
