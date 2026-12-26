@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS tarsius_gateway_schema_migrations (
 );
 
 CREATE TABLE IF NOT EXISTS tarsius_gateway_organizations (
-  organization_id text PRIMARY KEY CHECK (length(organization_id) BETWEEN 1 AND 512),
+  organization_id text COLLATE "C" PRIMARY KEY CHECK (length(organization_id) BETWEEN 1 AND 512),
   status text NOT NULL CHECK (status IN ('active', 'disabled', 'deleted')),
   revision bigint NOT NULL CHECK (revision > 0),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -16,8 +16,8 @@ CREATE TABLE IF NOT EXISTS tarsius_gateway_organizations (
 );
 
 CREATE TABLE IF NOT EXISTS tarsius_gateway_applications (
-  organization_id text NOT NULL,
-  application_id text NOT NULL CHECK (length(application_id) BETWEEN 1 AND 512),
+  organization_id text COLLATE "C" NOT NULL,
+  application_id text COLLATE "C" NOT NULL CHECK (length(application_id) BETWEEN 1 AND 512),
   status text NOT NULL CHECK (status IN ('active', 'disabled', 'deleted')),
   revision bigint NOT NULL CHECK (revision > 0),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -29,9 +29,9 @@ CREATE TABLE IF NOT EXISTS tarsius_gateway_applications (
 );
 
 CREATE TABLE IF NOT EXISTS tarsius_gateway_environments (
-  organization_id text NOT NULL,
-  application_id text NOT NULL,
-  environment_id text NOT NULL CHECK (length(environment_id) BETWEEN 1 AND 512),
+  organization_id text COLLATE "C" NOT NULL,
+  application_id text COLLATE "C" NOT NULL,
+  environment_id text COLLATE "C" NOT NULL CHECK (length(environment_id) BETWEEN 1 AND 512),
   status text NOT NULL CHECK (status IN ('active', 'disabled', 'deleted')),
   revision bigint NOT NULL CHECK (revision > 0),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS tarsius_gateway_environments (
 );
 
 CREATE TABLE IF NOT EXISTS tarsius_gateway_principals (
-  principal_id text PRIMARY KEY CHECK (length(principal_id) BETWEEN 1 AND 512),
+  principal_id text COLLATE "C" PRIMARY KEY CHECK (length(principal_id) BETWEEN 1 AND 512),
   display_name text NOT NULL CHECK (length(btrim(display_name)) > 0),
   email text,
   status text NOT NULL CHECK (status IN ('active', 'disabled', 'suspended', 'deleted')),
@@ -53,12 +53,12 @@ CREATE TABLE IF NOT EXISTS tarsius_gateway_principals (
 );
 
 CREATE TABLE IF NOT EXISTS tarsius_gateway_role_assignments (
-  principal_id text NOT NULL REFERENCES tarsius_gateway_principals (principal_id)
+  principal_id text COLLATE "C" NOT NULL REFERENCES tarsius_gateway_principals (principal_id)
     ON UPDATE RESTRICT ON DELETE CASCADE,
-  role_id text NOT NULL CHECK (role_id IN ('viewer', 'auditor', 'developer', 'ops', 'admin')),
-  organization_id text,
-  application_id text,
-  environment_id text,
+  role_id text COLLATE "C" NOT NULL CHECK (role_id IN ('viewer', 'auditor', 'developer', 'ops', 'admin')),
+  organization_id text COLLATE "C",
+  application_id text COLLATE "C",
+  environment_id text COLLATE "C",
   CHECK (organization_id IS NOT NULL OR
          (application_id IS NULL AND environment_id IS NULL)),
   CHECK (application_id IS NOT NULL OR environment_id IS NULL),
@@ -83,9 +83,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS tarsius_gateway_role_assignment_unique
   );
 
 CREATE TABLE IF NOT EXISTS tarsius_gateway_identity_links (
-  issuer text NOT NULL CHECK (length(issuer) BETWEEN 1 AND 2048),
-  subject text NOT NULL CHECK (length(subject) BETWEEN 1 AND 512),
-  principal_id text NOT NULL REFERENCES tarsius_gateway_principals (principal_id)
+  issuer text COLLATE "C" NOT NULL CHECK (length(issuer) BETWEEN 1 AND 2048),
+  subject text COLLATE "C" NOT NULL CHECK (length(subject) BETWEEN 1 AND 512),
+  principal_id text COLLATE "C" NOT NULL REFERENCES tarsius_gateway_principals (principal_id)
     ON UPDATE RESTRICT ON DELETE RESTRICT,
   created_at timestamptz NOT NULL DEFAULT now(),
   created_by text NOT NULL CHECK (length(created_by) BETWEEN 1 AND 512),
@@ -96,10 +96,10 @@ CREATE INDEX IF NOT EXISTS tarsius_gateway_identity_principal_idx
   ON tarsius_gateway_identity_links (principal_id);
 
 CREATE TABLE IF NOT EXISTS tarsius_gateway_provider_bindings (
-  organization_id text NOT NULL,
-  application_id text NOT NULL,
-  environment_id text NOT NULL,
-  provider_id text NOT NULL CHECK (length(provider_id) BETWEEN 1 AND 512),
+  organization_id text COLLATE "C" NOT NULL,
+  application_id text COLLATE "C" NOT NULL,
+  environment_id text COLLATE "C" NOT NULL,
+  provider_id text COLLATE "C" NOT NULL CHECK (length(provider_id) BETWEEN 1 AND 512),
   enabled boolean NOT NULL,
   revision bigint NOT NULL CHECK (revision > 0),
   created_at timestamptz NOT NULL DEFAULT now(),
