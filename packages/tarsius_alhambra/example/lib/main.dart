@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:alhambra_plugin_host/alhambra_plugin_host.dart';
 import 'package:alhambra_plugin_runtime/alhambra_plugin_runtime.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tarsius_alhambra/tarsius_alhambra.dart';
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_embed/tarsius_embed.dart';
