@@ -1,7 +1,7 @@
 part of tarsius_gateway_postgres;
 
 mixin _ResourceStoreMixin on _PostgresGatewayStoreBase
-  implements GatewayResourceStore {
+    implements GatewayResourceStore {
   @override
   Future<GatewayResourceRecord?> findResource(GatewayResourceKey key) async {
     if (!key.isValid) return null;
