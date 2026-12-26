@@ -283,7 +283,8 @@ class MonitoringQueryGateway {
       final executionGuard = guard;
       final bool allowed;
       if (executionGuard is GatewayExecutionAuthorizationGuard) {
-        allowed = await executionGuard
+        final checkpoint = executionGuard as GatewayExecutionAuthorizationGuard;
+        allowed = await checkpoint
             .isAuthorizedForExecution(
               principal: principal,
               permission: permission,
