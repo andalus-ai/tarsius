@@ -1,7 +1,7 @@
 part of tarsius_gateway_postgres;
 
 mixin _DirectoryStoreMixin on _PostgresGatewayStoreBase
-  implements GatewayDirectoryStore {
+    implements GatewayDirectoryStore {
   /// Provisions an existing Tarsius principal. This is an administrative
   /// composition-root operation, not automatic identity-provider provisioning.
   Future<void> provisionPrincipal(
