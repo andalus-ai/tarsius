@@ -1,39 +1,68 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# Tarsius Providers
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+Telemetry provider adapters and provider resolution for TARSIUS.
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
+## Included adapters
 
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
+- Prometheus metrics
+- Grafana Loki logs
+- Grafana Tempo traces
+- Operational event store
+- Deterministic simulated telemetry for demos and tests
 
-## Features
+## Provider query validation
 
-TODO: List what your package can do. Maybe include images, gifs, or videos.
-
-## Getting started
-
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
-
-## Usage
-
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
+Providers may optionally implement the core `QueryValidationProvider`
+interface. The provider registry dispatches validation using the same explicit
+provider ID or primary-provider alias used for query routing:
 
 ```dart
-const like = 'sample';
+final result = await registry.validateQuery(
+  '@metrics',
+  const QueryValidationRequest(
+    kind: SignalKind.metrics,
+    expression: 'up',
+  ),
+);
+
+switch (result.status) {
+  case QueryValidationStatus.valid:
+    // The provider accepted the expression.
+    break;
+  case QueryValidationStatus.invalid:
+    // Provider diagnostics explain the syntax/semantic problem.
+    break;
+  case QueryValidationStatus.unsupported:
+    // No validator is implemented by this adapter.
+    break;
+  case QueryValidationStatus.unavailable:
+    // A validator exists but could not complete its check.
+    break;
+}
 ```
 
-## Additional information
+Validation is deliberately separate from telemetry query execution. The
+registry does not run a query as a syntax check, and it does not infer validity
+from provider connectivity or capability support. An adapter without the
+optional interface returns `unsupported`; transient validation failures
+should return `unavailable`. Neither state should be treated as an invalid
+expression.
 
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+The built-in Prometheus, Loki and Tempo adapters currently expose query
+execution but do not claim to parse PromQL, LogQL or TraceQL. They therefore
+remain `unsupported` until a reliable, non-executing validation mechanism is
+implemented. This avoids treating a successful data query as a syntax check or
+introducing incomplete hand-written parsers.
+
+Validation requests intentionally contain only signal kind and expression.
+Provider credentials and tenant authorization context are not copied into the
+request or diagnostics. Remote adapters must use their configured credentials
+securely and avoid returning secrets in diagnostic messages.
+
+## Development
+
+Run package tests from this directory:
+
+```sh
+dart test
+```
