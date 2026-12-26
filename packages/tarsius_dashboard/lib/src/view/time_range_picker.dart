@@ -1,5 +1,5 @@
 import 'package:tarsius_ui/tarsius_ui.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/ui_prefs_state.dart';
