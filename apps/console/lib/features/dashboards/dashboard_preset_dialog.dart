@@ -16,61 +16,126 @@ Future<void> showDashboardPresetDialog(BuildContext context, WidgetRef ref) {
             shrinkWrap: true,
             children: [
               for (final preset in DashboardPresetCatalog.all)
-                ExpansionTile(
-                  key: ValueKey(preset.id),
-                  title: Text(preset.title),
-                  subtitle: Text(preset.description),
-                  children: [
-                    for (final panel in preset.dashboard.panels)
-                      ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.dashboard_customize_outlined, size: 18),
-                        title: Text(panel.title),
-                        subtitle: Text(panel.type.name),
+                Builder(
+                  builder: (tileContext) {
+                    final validation = DashboardPresetValidator.validate(
+                      preset,
+                      providers: ref.read(providerConfigsProvider),
+                    );
+                    final installed = ref
+                        .read(userDashboardsProvider.notifier)
+                        .isPresetInstalled(preset.id);
+                    final canUpgrade = ref.read(userDashboardsProvider).any(
+                          (dashboard) =>
+                              dashboard.id == preset.dashboard.id &&
+                              dashboard.presetVersion != null &&
+                              dashboard.presetVersion! < preset.version,
+                        );
+                    return ExpansionTile(
+                      key: ValueKey(preset.id),
+                      title: Text(preset.title),
+                      subtitle: Text(
+                        validation.isCompatible
+                            ? preset.description
+                            : '${preset.description} · Needs provider setup',
                       ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          if (ref.read(userDashboardsProvider).any((d) =>
-                              d.id == preset.dashboard.id &&
-                              d.presetVersion != null &&
-                              d.presetVersion! < preset.version))
-                            TextButton.icon(
-                              icon: const Icon(Icons.upgrade),
-                              label: const Text('Upgrade'),
-                              onPressed: () {
-                                final result = ref
-                                    .read(userDashboardsProvider.notifier)
-                                    .upgradePreset(preset.id);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(result.upgraded
-                                        ? 'Preset upgraded: ${result.updatedPanels} updated, ${result.addedPanels} added, ${result.preservedPanels} customized panels preserved.'
-                                        : result.message),
-                                  ),
-                                );
-                              },
+                      children: [
+                        for (final panel in preset.dashboard.panels)
+                          ListTile(
+                            dense: true,
+                            leading: const Icon(
+                              Icons.dashboard_customize_outlined,
+                              size: 18,
                             ),
-                          TextButton(
-                            onPressed: () => Navigator.pop(dialogContext),
-                            child: const Text('Close'),
+                            title: Text(panel.title),
+                            subtitle: Text(panel.type.name),
                           ),
-                          const SizedBox(width: 8),
-                          FilledButton.icon(
-                            icon: Icon(ref.read(userDashboardsProvider.notifier).isPresetInstalled(preset.id) ? Icons.open_in_new : Icons.add),
-                            label: Text(ref.read(userDashboardsProvider.notifier).isPresetInstalled(preset.id) ? 'Open installed' : 'Install copy'),
-                            onPressed: () {
-                              final dashboard = ref.read(userDashboardsProvider.notifier).installPreset(preset.id);
-                              ref.read(selectedDashboardIdProvider.notifier).select(dashboard.id);
-                              Navigator.pop(dialogContext);
-                            },
+                        if (!validation.isCompatible)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Cannot install yet',
+                                  style: Theme.of(tileContext)
+                                      .textTheme
+                                      .titleSmall,
+                                ),
+                                for (final issue in validation.issues)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      '• ${issue.panelTitle}: ${issue.message}',
+                                      style: Theme.of(tileContext)
+                                          .textTheme
+                                          .bodySmall,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
-                        ],
-                      ),
-                    ),
-                  ],
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              if (canUpgrade)
+                                TextButton.icon(
+                                  icon: const Icon(Icons.upgrade),
+                                  label: const Text('Upgrade'),
+                                  onPressed: validation.isCompatible
+                                      ? () {
+                                          final result = ref
+                                              .read(userDashboardsProvider
+                                                  .notifier)
+                                              .upgradePreset(preset.id);
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(result.upgraded
+                                                  ? 'Preset upgraded: ${result.updatedPanels} updated, ${result.addedPanels} added, ${result.preservedPanels} customized panels preserved.'
+                                                  : result.message),
+                                            ),
+                                          );
+                                        }
+                                      : null,
+                                ),
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.pop(dialogContext),
+                                child: const Text('Close'),
+                              ),
+                              const SizedBox(width: 8),
+                              FilledButton.icon(
+                                icon: Icon(installed
+                                    ? Icons.open_in_new
+                                    : Icons.add),
+                                label: Text(!validation.isCompatible
+                                    ? 'Unavailable'
+                                    : installed
+                                        ? 'Open installed'
+                                        : 'Install copy'),
+                                onPressed: !validation.isCompatible
+                                    ? null
+                                    : () {
+                                        final dashboard = ref
+                                            .read(userDashboardsProvider
+                                                .notifier)
+                                            .installPreset(preset.id);
+                                        ref
+                                            .read(selectedDashboardIdProvider
+                                                .notifier)
+                                            .select(dashboard.id);
+                                        Navigator.pop(dialogContext);
+                                      },
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
             ],
           ),
