@@ -51,7 +51,7 @@ mixin _DirectoryStoreMixin on _PostgresGatewayStoreBase
               ) ORDER BY r.role_id, r.organization_id, r.application_id, r.environment_id)
               FROM tarsius_gateway_role_assignments r
               WHERE r.principal_id = p.principal_id
-            ), '[]'::jsonb) AS assignments
+            ), '[]'::jsonb)::text AS assignments
           FROM tarsius_gateway_identity_links i
           JOIN tarsius_gateway_principals p ON p.principal_id = i.principal_id
           WHERE i.issuer = @issuer AND i.subject = @subject
