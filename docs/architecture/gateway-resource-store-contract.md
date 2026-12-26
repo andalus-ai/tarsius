@@ -8,10 +8,12 @@ implementation.
 
 ## Ownership
 
-The host application owns the concrete `GatewayResourceStore` implementation,
-database choice, migrations, connection lifecycle, and operational monitoring.
-Keep those choices outside `tarsius_gateway_registry` so Tarsius remains
-storage-neutral.
+The optional `tarsius_gateway_postgres` package provides a PostgreSQL
+implementation. The host application owns database provisioning, migration
+execution, pool lifecycle, credentials/TLS, backups, outbox delivery and
+operational monitoring. Alternate database implementations remain host-owned.
+Keep database dependencies outside `tarsius_gateway_registry` so the service
+remains storage-neutral.
 
 ## Canonical keys and hierarchy
 
