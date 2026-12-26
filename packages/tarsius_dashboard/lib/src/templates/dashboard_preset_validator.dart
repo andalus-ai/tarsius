@@ -1,0 +1,135 @@
+import 'package:tarsius_core/tarsius_core.dart';
+
+import 'dashboard_presets.dart';
+
+enum PresetIssueSeverity { warning, error }
+
+class DashboardPresetValidationIssue {
+  const DashboardPresetValidationIssue({
+    required this.panelId,
+    required this.panelTitle,
+    required this.code,
+    required this.message,
+    this.severity = PresetIssueSeverity.error,
+  });
+
+  final String panelId;
+  final String panelTitle;
+  final String code;
+  final String message;
+  final PresetIssueSeverity severity;
+}
+
+class DashboardPresetValidationResult {
+  const DashboardPresetValidationResult(this.issues);
+
+  final List<DashboardPresetValidationIssue> issues;
+
+  bool get isCompatible =>
+      !issues.any((issue) => issue.severity == PresetIssueSeverity.error);
+
+  int get errorCount =>
+      issues.where((issue) => issue.severity == PresetIssueSeverity.error).length;
+  int get warningCount =>
+      issues.where((issue) => issue.severity == PresetIssueSeverity.warning).length;
+}
+
+/// Checks whether configured provider capabilities can execute a preset's
+/// signal types. This is a capability check, not a query-language parser:
+/// backend-specific expressions still need validation by their provider.
+class DashboardPresetValidator {
+  DashboardPresetValidator._();
+
+  static DashboardPresetValidationResult validate(
+    DashboardPreset preset, {
+    required List<ProviderConfig> providers,
+    bool eventStoreAvailable = true,
+  }) {
+    final issues = <DashboardPresetValidationIssue>[];
+    for (final panel in preset.dashboard.panels) {
+      final query = panel.query;
+      if (query == null) {
+        issues.add(_issue(
+          panel,
+          'missing-query',
+          'This panel has no query configured.',
+        ));
+        continue;
+      }
+
+      final expectedKind = _kindForPanel(panel.type);
+      if (expectedKind != null && query.kind != expectedKind) {
+        issues.add(_issue(
+          panel,
+          'panel-signal-mismatch',
+          'Panel type ${panel.type.name} expects ${expectedKind.name} data, but its query is ${query.kind.name}.',
+        ));
+        continue;
+      }
+
+      if (query.kind == SignalKind.events) {
+        if (!eventStoreAvailable) {
+          issues.add(_issue(
+            panel,
+            'event-store-unavailable',
+            'This panel requires the operational event store.',
+          ));
+        }
+        continue;
+      }
+
+      final capability = _capabilityFor(query.kind);
+      if (capability == null) continue;
+      final candidates = query.providerId == null ||
+              query.providerId!.startsWith('@')
+          ? providers.where((provider) =>
+              provider.type != ProviderType.events &&
+              provider.type.capabilities.contains(capability))
+          : providers.where((provider) => provider.id == query.providerId);
+
+      final matching = candidates.where(
+        (provider) => provider.type.capabilities.contains(capability),
+      );
+      if (matching.isEmpty) {
+        final target = query.providerId;
+        issues.add(_issue(
+          panel,
+          'provider-capability-missing',
+          target != null && !target.startsWith('@')
+              ? 'Configured provider "$target" is missing or does not support ${query.kind.name}.'
+              : 'No configured provider supports ${query.kind.name}. Add a compatible provider before installing this preset.',
+        ));
+      }
+    }
+    return DashboardPresetValidationResult(List.unmodifiable(issues));
+  }
+
+  static SignalKind? _kindForPanel(PanelType type) => switch (type) {
+        PanelType.timeSeries ||
+        PanelType.stat ||
+        PanelType.gauge ||
+        PanelType.serviceStatus => SignalKind.metrics,
+        PanelType.logStream => SignalKind.logs,
+        PanelType.traceList => SignalKind.traces,
+        PanelType.eventStream => SignalKind.events,
+      };
+
+  static ProviderCapability? _capabilityFor(SignalKind kind) => switch (kind) {
+        SignalKind.metrics => ProviderCapability.metrics,
+        SignalKind.logs => ProviderCapability.logs,
+        SignalKind.traces => ProviderCapability.traces,
+        SignalKind.events => null,
+      };
+
+  static DashboardPresetValidationIssue _issue(
+    PanelDefinition panel,
+    String code,
+    String message,
+  ) =>
+      DashboardPresetValidationIssue(
+        panelId: panel.id,
+        panelTitle: panel.title,
+        code: code,
+        message: message,
+      );
+}
