@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:tarsius_core/tarsius_core.dart';
-import 'package:material_ui/material_ui.dart' show ThemeMode;
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Dashboard-wide time range; null keeps each panel's own window.
