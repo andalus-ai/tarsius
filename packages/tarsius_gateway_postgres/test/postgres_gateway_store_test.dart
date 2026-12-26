@@ -119,6 +119,61 @@ void main() {
     );
   }, skip: databaseUrl == null || databaseUrl.isEmpty ? 'DATABASE_URL not set' : false);
 
+  test('identity keys preserve exact issuer and subject values', () async {
+    final firstId = unique('principal');
+    final secondId = unique('principal');
+    final thirdId = unique('principal');
+    for (final id in [firstId, secondId, thirdId]) {
+      await store.provisionPrincipal(
+        Principal(id: id, displayName: id, assignments: const []),
+        actorId: 'integration-admin',
+      );
+    }
+    await store.linkIdentity(
+      issuer: 'https://issuer-one.example',
+      subject: 'User-Exact',
+      principalId: firstId,
+      actorId: 'integration-admin',
+      at: DateTime.now().toUtc(),
+    );
+    await store.linkIdentity(
+      issuer: 'https://issuer-two.example',
+      subject: 'User-Exact',
+      principalId: secondId,
+      actorId: 'integration-admin',
+      at: DateTime.now().toUtc(),
+    );
+    await store.linkIdentity(
+      issuer: 'https://issuer-one.example',
+      subject: 'user-exact',
+      principalId: thirdId,
+      actorId: 'integration-admin',
+      at: DateTime.now().toUtc(),
+    );
+
+    expect(
+      (await store.findByExternalIdentity(
+        issuer: 'https://issuer-one.example',
+        subject: 'User-Exact',
+      ))?.principal.id,
+      firstId,
+    );
+    expect(
+      (await store.findByExternalIdentity(
+        issuer: 'https://issuer-two.example',
+        subject: 'User-Exact',
+      ))?.principal.id,
+      secondId,
+    );
+    expect(
+      (await store.findByExternalIdentity(
+        issuer: 'https://issuer-one.example',
+        subject: 'user-exact',
+      ))?.principal.id,
+      thirdId,
+    );
+  }, skip: databaseUrl == null || databaseUrl.isEmpty ? 'DATABASE_URL not set' : false);
+
   test('assignment replacement rolls back revision and grants on FK failure',
       () async {
     final key = await createEnvironment();
@@ -218,6 +273,19 @@ void main() {
         actorId: 'integration-admin',
       ),
       isTrue,
+    );
+    expect(
+      await store.putProviderBinding(
+        GatewayProviderBinding(
+          resource: key,
+          providerId: binding.providerId,
+          enabled: false,
+          revision: 8,
+        ),
+        expectedRevision: 7,
+        actorId: 'stale-writer',
+      ),
+      isFalse,
     );
     final snapshot = await store.loadAuthorizationSnapshot(
       key,
