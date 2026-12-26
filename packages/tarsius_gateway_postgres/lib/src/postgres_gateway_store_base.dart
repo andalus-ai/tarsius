@@ -117,6 +117,32 @@ Object? _jsonValue(Object? value) {
     return value;
   }
 
+void _validateIdentity(String issuer, String subject) {
+    if (issuer.trim().isEmpty ||
+        issuer.length > 2048 ||
+        subject.trim().isEmpty ||
+        subject.length > 512) {
+      throw ArgumentError('invalid_external_identity');
+    }
+  }
+
+void _validatePrincipalId(String principalId) {
+    if (principalId.trim().isEmpty || principalId.length > 512) {
+      throw ArgumentError.value(principalId, 'principalId');
+    }
+  }
+
+void _validateAssignments(List<RoleAssignment> assignments) {
+    final seen = <RoleAssignment>{};
+    for (final assignment in assignments) {
+      if (BuiltInRoles.byId(assignment.roleId) == null ||
+          !assignment.hasValidScopeHierarchy ||
+          !seen.add(assignment)) {
+        throw ArgumentError('invalid_role_assignments');
+      }
+    }
+  }
+
 void _validateActor(String actorId) {
     if (actorId.trim().isEmpty || actorId.length > 512) {
       throw ArgumentError.value(actorId, 'actorId');
@@ -129,7 +155,8 @@ void _validatePrincipal(Principal principal) {
         principal.displayName.trim().isEmpty ||
         principal.assignments.any((assignment) =>
             BuiltInRoles.byId(assignment.roleId) == null ||
-            !assignment.hasValidScopeHierarchy)) {
+            !assignment.hasValidScopeHierarchy) ||
+        principal.assignments.toSet().length != principal.assignments.length) {
       throw ArgumentError('invalid_principal');
     }
   }
