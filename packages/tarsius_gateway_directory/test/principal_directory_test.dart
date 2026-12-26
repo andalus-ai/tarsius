@@ -254,8 +254,8 @@ void main() {
   });
 
   test('rejects orphaned scope hierarchy and unknown roles', () async {
-    await expectLater(
-      directory.replaceAssignments(
+    expect(
+      () => directory.replaceAssignments(
         principalId: 'principal-1',
         assignments: const [
           RoleAssignment(roleId: 'viewer', applicationId: 'app-without-org'),
@@ -265,8 +265,8 @@ void main() {
       throwsA(isA<GatewayDirectoryException>()
           .having((e) => e.code, 'code', 'invalid_role_assignment')),
     );
-    await expectLater(
-      directory.replaceAssignments(
+    expect(
+      () => directory.replaceAssignments(
         principalId: 'principal-1',
         assignments: const [
           RoleAssignment(roleId: 'custom-superuser', organizationId: 'org-1'),
@@ -280,8 +280,8 @@ void main() {
 
   test('rejects duplicate assignments before persistence', () async {
     const grant = RoleAssignment(roleId: 'viewer', organizationId: 'org-1');
-    await expectLater(
-      directory.replaceAssignments(
+    expect(
+      () => directory.replaceAssignments(
         principalId: 'principal-1',
         assignments: const [grant, grant],
         actorId: 'admin-1',
@@ -297,8 +297,8 @@ void main() {
       directory.resolve(issuer: ' ', subject: subject),
       throwsA(isA<GatewayDirectoryException>()),
     );
-    await expectLater(
-      directory.linkIdentity(
+    expect(
+      () => directory.linkIdentity(
         issuer: issuer,
         subject: subject,
         principalId: 'principal-1',
