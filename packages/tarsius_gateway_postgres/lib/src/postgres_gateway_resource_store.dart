@@ -124,6 +124,7 @@ mixin _ResourceStoreMixin on _PostgresGatewayStoreBase
       GatewayResourceKey key, {
       String? providerId,
     }) async {
+      if (!key.isValid) throw ArgumentError('invalid_resource_key');
       final rows = await _pool.execute(
         Sql.named('''
           SELECT
@@ -132,7 +133,7 @@ mixin _ResourceStoreMixin on _PostgresGatewayStoreBase
             e.status AS env_status, e.revision AS env_revision,
             b.provider_id, b.enabled AS binding_enabled,
             b.revision AS binding_revision
-          FROM (SELECT @org::text AS organization_id) requested
+          FROM (SELECT CAST(@org AS text) AS organization_id) requested
           LEFT JOIN tarsius_gateway_organizations o
             ON o.organization_id = requested.organization_id
           LEFT JOIN tarsius_gateway_applications a
