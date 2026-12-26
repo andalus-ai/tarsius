@@ -2,6 +2,11 @@
 -- Requires PostgreSQL 13+ (gen_random_uuid is built in).
 BEGIN;
 
+CREATE TABLE IF NOT EXISTS tarsius_gateway_schema_migrations (
+  version integer PRIMARY KEY,
+  applied_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS tarsius_gateway_organizations (
   organization_id text PRIMARY KEY CHECK (length(organization_id) BETWEEN 1 AND 512),
   status text NOT NULL CHECK (status IN ('active', 'disabled', 'deleted')),
@@ -121,5 +126,8 @@ CREATE TABLE IF NOT EXISTS tarsius_gateway_audit_outbox (
 CREATE INDEX IF NOT EXISTS tarsius_gateway_outbox_pending_idx
   ON tarsius_gateway_audit_outbox (created_at, event_id)
   WHERE published_at IS NULL;
+
+INSERT INTO tarsius_gateway_schema_migrations (version)
+VALUES (1) ON CONFLICT (version) DO NOTHING;
 
 COMMIT;
