@@ -9,8 +9,9 @@ import 'package:tarsius_gateway_registry/tarsius_gateway_registry.dart';
 
 void main() {
   final databaseUrl = Platform.environment['DATABASE_URL'];
-  final integrationSkip =
-      databaseUrl == null || databaseUrl.isEmpty ? 'DATABASE_URL not set' : false;
+  final integrationSkip = databaseUrl == null || databaseUrl.isEmpty
+      ? 'DATABASE_URL not set'
+      : false;
   late Pool<void> pool;
   late PostgresGatewayStore store;
   var uniqueCounter = 0;
