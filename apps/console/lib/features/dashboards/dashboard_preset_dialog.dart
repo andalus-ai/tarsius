@@ -117,11 +117,11 @@ Future<void> showDashboardPresetDialog(BuildContext context, WidgetRef ref) {
                                 icon: Icon(installed
                                     ? Icons.open_in_new
                                     : Icons.add),
-                                label: Text(!validation.isCompatible
-                                    ? 'Unavailable'
-                                    : installed
-                                        ? 'Open installed'
-                                        : 'Install copy'),
+                                label: Text(installed
+                                    ? 'Open installed'
+                                    : validation.isCompatible
+                                        ? 'Install copy'
+                                        : 'Unavailable'),
                                 onPressed: installed || validation.isCompatible
                                     ? () {
                                         final dashboard = ref
