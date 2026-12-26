@@ -17,8 +17,10 @@ final Pool<void> _pool;
     await tx.execute(
       Sql.named('''
         INSERT INTO tarsius_gateway_audit_outbox
-          (event_type, aggregate_type, aggregate_key, actor_id, occurred_at, payload)
-        VALUES (@type, @aggregate, CAST(@key AS jsonb), @actor, @at, CAST(@payload AS jsonb))
+          (event_type, aggregate_type, aggregate_key, actor_id, occurred_at,
+           payload)
+        VALUES (@type, @aggregate, CAST(@key AS jsonb), @actor, @at,
+           CAST(@payload AS jsonb))
       '''),
       parameters: {
         'type': type,
@@ -62,7 +64,8 @@ String _keyPredicate(GatewayResourceKey key) {
     return 'organization_id = @org AND application_id = @app';
   }
   if (key.isEnvironment) {
-    return 'organization_id = @org AND application_id = @app AND environment_id = @env';
+    return 'organization_id = @org AND application_id = @app '
+        'AND environment_id = @env';
   }
   throw ArgumentError('invalid_resource_key');
 }
