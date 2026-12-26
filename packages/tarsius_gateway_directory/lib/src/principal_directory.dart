@@ -99,7 +99,7 @@ class PersistentGatewayPrincipalDirectory implements GatewayPrincipalDirectory {
       issuer: issuer,
       subject: subject,
     );
-    if (record == null || record.status != DirectoryPrincipalStatus.active) async {
+    if (record == null || record.status != DirectoryPrincipalStatus.active) {
       return null;
     }
     if (record.revision <= 0 || !_validPrincipal(record.principal)) {
