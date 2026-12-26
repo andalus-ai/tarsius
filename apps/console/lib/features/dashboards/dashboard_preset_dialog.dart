@@ -33,6 +33,26 @@ Future<void> showDashboardPresetDialog(BuildContext context, WidgetRef ref) {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
+                          if (ref.read(userDashboardsProvider).any((d) =>
+                              d.id == preset.dashboard.id &&
+                              d.presetVersion != null &&
+                              d.presetVersion! < preset.version))
+                            TextButton.icon(
+                              icon: const Icon(Icons.upgrade),
+                              label: const Text('Upgrade'),
+                              onPressed: () {
+                                final result = ref
+                                    .read(userDashboardsProvider.notifier)
+                                    .upgradePreset(preset.id);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(result.upgraded
+                                        ? 'Preset upgraded: ${result.updatedPanels} updated, ${result.addedPanels} added, ${result.preservedPanels} customized panels preserved.'
+                                        : result.message),
+                                  ),
+                                );
+                              },
+                            ),
                           TextButton(
                             onPressed: () => Navigator.pop(dialogContext),
                             child: const Text('Close'),
