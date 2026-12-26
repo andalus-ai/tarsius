@@ -24,7 +24,11 @@ class UserDashboardsNotifier extends Notifier<List<DashboardDefinition>> {
   DashboardDefinition installPreset(String presetId) {
     final preset = DashboardPresetCatalog.byId(presetId);
     if (preset == null) {
-      throw ArgumentError.value(presetId, 'presetId', 'Unknown dashboard preset');
+      throw ArgumentError.value(
+        presetId,
+        'presetId',
+        'Unknown dashboard preset',
+      );
     }
     final dashboardId = preset.dashboard.id;
     for (final dashboard in state) {
