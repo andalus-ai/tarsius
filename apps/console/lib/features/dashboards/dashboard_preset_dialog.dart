@@ -21,6 +21,8 @@ Future<void> showDashboardPresetDialog(BuildContext context, WidgetRef ref) {
                     final validation = DashboardPresetValidator.validate(
                       preset,
                       providers: ref.read(providerConfigsProvider),
+                      remoteQueryClientAvailable:
+                          ref.read(monitoringQueryClientProvider) != null,
                     );
                     final installed = ref
                         .read(userDashboardsProvider.notifier)
@@ -35,9 +37,11 @@ Future<void> showDashboardPresetDialog(BuildContext context, WidgetRef ref) {
                       key: ValueKey(preset.id),
                       title: Text(preset.title),
                       subtitle: Text(
-                        validation.isCompatible
-                            ? preset.description
-                            : '${preset.description} · Needs provider setup',
+                        !validation.isCompatible
+                            ? '${preset.description} · Needs provider setup'
+                            : validation.warningCount > 0
+                                ? '${preset.description} · Compatibility unverified'
+                                : preset.description,
                       ),
                       children: [
                         for (final panel in preset.dashboard.panels)
@@ -50,14 +54,16 @@ Future<void> showDashboardPresetDialog(BuildContext context, WidgetRef ref) {
                             title: Text(panel.title),
                             subtitle: Text(panel.type.name),
                           ),
-                        if (!validation.isCompatible)
+                        if (validation.issues.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Cannot install yet',
+                                  validation.isCompatible
+                                      ? 'Compatibility notes'
+                                      : 'Cannot install yet',
                                   style: Theme.of(tileContext)
                                       .textTheme
                                       .titleSmall,
@@ -116,9 +122,8 @@ Future<void> showDashboardPresetDialog(BuildContext context, WidgetRef ref) {
                                     : installed
                                         ? 'Open installed'
                                         : 'Install copy'),
-                                onPressed: !validation.isCompatible
-                                    ? null
-                                    : () {
+                                onPressed: installed || validation.isCompatible
+                                    ? () {
                                         final dashboard = ref
                                             .read(userDashboardsProvider
                                                 .notifier)
