@@ -305,7 +305,10 @@ class PostgresGatewayStore
   }) {
     _validateActor(actorId);
     final key = record.key;
-    if (!key.isValid || record.revision != 1) {
+    if (!key.isValid ||
+        record.revision != 1 ||
+        record.kind != _resourceKind(key) ||
+        record.status != GatewayResourceStatus.active) {
       throw ArgumentError('invalid_resource_record');
     }
     return _pool.runTx((tx) async {
@@ -506,6 +509,18 @@ class PostgresGatewayStore
     }
     return _pool.runTx((tx) async {
       final key = binding.resource;
+      final environment = await tx.execute(
+        Sql.named('''
+          SELECT status FROM tarsius_gateway_environments
+          WHERE organization_id = @org AND application_id = @app
+            AND environment_id = @env
+          FOR UPDATE
+        '''),
+        parameters: _bindingParameters(binding),
+      );
+      if (environment.isEmpty || environment.single[0] != 'active') {
+        throw StateError('environment_not_active');
+      }
       final rows = expectedRevision == null
           ? await tx.execute(
               Sql.named('''
