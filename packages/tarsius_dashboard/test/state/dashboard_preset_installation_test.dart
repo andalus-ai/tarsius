@@ -16,7 +16,9 @@ void main() {
     expect(notifier.isPresetInstalled('workflow-execution'), isTrue);
   });
 
-  test('reinstall returns existing customized dashboard without overwriting it', () {
+  test(
+    'reinstall returns existing customized dashboard without overwriting it',
+    () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final notifier = container.read(userDashboardsProvider.notifier);
@@ -28,14 +30,17 @@ void main() {
     final repeated = notifier.installPreset('service-health');
 
     expect(repeated.name, 'My service health');
-    expect(container.read(userDashboardsProvider), hasLength(count));
-  });
+      expect(container.read(userDashboardsProvider), hasLength(count));
+    },
+  );
 
   test('unknown preset cannot be installed', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     expect(
-      () => container.read(userDashboardsProvider.notifier).installPreset('unknown'),
+      () => container
+          .read(userDashboardsProvider.notifier)
+          .installPreset('unknown'),
       throwsArgumentError,
     );
   });
