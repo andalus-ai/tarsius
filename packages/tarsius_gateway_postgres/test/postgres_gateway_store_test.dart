@@ -9,6 +9,8 @@ import 'package:tarsius_gateway_registry/tarsius_gateway_registry.dart';
 
 void main() {
   final databaseUrl = Platform.environment['DATABASE_URL'];
+  final integrationSkip =
+      integrationSkip;
   late Pool<void> pool;
   late PostgresGatewayStore store;
   var uniqueCounter = 0;
@@ -117,7 +119,7 @@ void main() {
       ),
       throwsA(isA<PgException>()),
     );
-  }, skip: databaseUrl == null || databaseUrl.isEmpty ? 'DATABASE_URL not set' : false);
+  }, skip: integrationSkip);
 
   test('identity keys preserve exact issuer and subject values', () async {
     final firstId = unique('principal');
@@ -172,7 +174,7 @@ void main() {
       ))?.principal.id,
       thirdId,
     );
-  }, skip: databaseUrl == null || databaseUrl.isEmpty ? 'DATABASE_URL not set' : false);
+  }, skip: integrationSkip);
 
   test('assignment replacement rolls back revision and grants on FK failure',
       () async {
@@ -231,7 +233,7 @@ void main() {
       Sql.named('SELECT count(*) FROM tarsius_gateway_audit_outbox'),
     );
     expect(outboxAfter.single[0], outboxBefore.single[0]);
-  }, skip: databaseUrl == null || databaseUrl.isEmpty ? 'DATABASE_URL not set' : false);
+  }, skip: integrationSkip);
 
   test('resource revision compare-and-set permits exactly one writer',
       () async {
@@ -255,7 +257,7 @@ void main() {
     expect(writes.where((value) => !value).length, 1);
     final after = await store.findResource(key);
     expect(after!.revision, 2);
-  }, skip: databaseUrl == null || databaseUrl.isEmpty ? 'DATABASE_URL not set' : false);
+  }, skip: integrationSkip);
 
   test('authorization snapshot returns exact provider binding and ancestors',
       () async {
@@ -296,7 +298,7 @@ void main() {
     expect(snapshot.environment?.key, key);
     expect(snapshot.providerBinding?.providerId, binding.providerId);
     expect(snapshot.providerBinding?.enabled, isTrue);
-  }, skip: databaseUrl == null || databaseUrl.isEmpty ? 'DATABASE_URL not set' : false);
+  }, skip: integrationSkip);
 
   test('concurrent duplicate resource creates have one winner', () async {
     final key = GatewayResourceKey(organizationId: unique('duplicate-org'));
@@ -312,7 +314,7 @@ void main() {
     ]);
     expect(outcomes.where((value) => value).length, 1);
     expect(outcomes.where((value) => !value).length, 1);
-  }, skip: databaseUrl == null || databaseUrl.isEmpty ? 'DATABASE_URL not set' : false);
+  }, skip: integrationSkip);
 
   test('child resource cannot be created beneath a disabled parent', () async {
     final organizationId = unique('disabled-org');
@@ -351,7 +353,7 @@ void main() {
       ),
       throwsA(isA<StateError>()),
     );
-  }, skip: databaseUrl == null || databaseUrl.isEmpty ? 'DATABASE_URL not set' : false);
+  }, skip: integrationSkip);
 
   test('failed conditional writes do not append successful outbox events',
       () async {
@@ -371,5 +373,5 @@ void main() {
     );
     expect(changed, isFalse);
     expect(after.single[0], before.single[0]);
-  }, skip: databaseUrl == null || databaseUrl.isEmpty ? 'DATABASE_URL not set' : false);
+  }, skip: integrationSkip);
 }
