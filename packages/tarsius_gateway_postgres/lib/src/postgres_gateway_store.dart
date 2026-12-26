@@ -257,7 +257,7 @@ class PostgresGatewayStore
   }
 
   Future<void> _insertAssignment(
-    SessionExecutor tx,
+    Session tx,
     String principalId,
     RoleAssignment assignment,
   ) async {
@@ -564,7 +564,7 @@ class PostgresGatewayStore
   }
 
   Future<void> _appendEvent(
-    SessionExecutor tx, {
+    Session tx, {
     required String type,
     required String aggregateType,
     required Map<String, Object?> aggregateKey,
