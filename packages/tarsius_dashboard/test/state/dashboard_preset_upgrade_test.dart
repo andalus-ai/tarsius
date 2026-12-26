@@ -69,7 +69,12 @@ void main() {
       addTearDown(container.dispose);
       final notifier = container.read(userDashboardsProvider.notifier);
       final installed = notifier.installPreset('service-health');
-      notifier.upsert(installed.copyWith(presetId: null, presetVersion: null));
+      notifier.upsert(DashboardDefinition(
+        id: installed.id,
+        name: installed.name,
+        description: installed.description,
+        panels: installed.panels,
+      ));
 
       final result = notifier.upgradePreset('service-health');
 
