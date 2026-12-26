@@ -255,7 +255,10 @@ mixin _ResourceStoreMixin on _PostgresGatewayStoreBase
         binding.providerId.trim().isEmpty ||
         binding.providerId.length > 512 ||
         binding.revision <= 0 ||
-        (expectedRevision != null && expectedRevision <= 0)) {
+        (expectedRevision == null && binding.revision != 1) ||
+        (expectedRevision != null &&
+            (expectedRevision <= 0 ||
+                binding.revision != expectedRevision + 1))) {
       throw ArgumentError('invalid_provider_binding');
     }
     return _pool.runTx((tx) async {
