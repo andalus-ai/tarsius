@@ -102,8 +102,11 @@ void main() {
     test('reports a panel and query signal mismatch', () {
       final source = DashboardPresetCatalog.byId('application-operations')!;
       final panel = source.dashboard.panels.last.copyWith(
-        query: source.dashboard.panels.last.query!.copyWith(
+        query: QuerySpec(
           kind: SignalKind.metrics,
+          expression: source.dashboard.panels.last.query!.expression,
+          window: source.dashboard.panels.last.query!.window,
+          limit: source.dashboard.panels.last.query!.limit,
         ),
       );
       final preset = DashboardPreset(
