@@ -144,6 +144,9 @@ void main() {
       at: DateTime.now().toUtc(),
     );
 
+    final outboxBefore = await pool.execute(
+      Sql.named('SELECT count(*) FROM tarsius_gateway_audit_outbox'),
+    );
     await expectLater(
       store.replaceAssignments(
         principalId: principalId,
@@ -166,6 +169,10 @@ void main() {
     expect(record?.revision, 2);
     expect(record?.principal.assignments.single.organizationId,
         key.organizationId);
+    final outboxAfter = await pool.execute(
+      Sql.named('SELECT count(*) FROM tarsius_gateway_audit_outbox'),
+    );
+    expect(outboxAfter.single[0], outboxBefore.single[0]);
   }, skip: databaseUrl == null ? 'DATABASE_URL not set' : false);
 
   test('resource revision compare-and-set permits exactly one writer',
@@ -218,6 +225,61 @@ void main() {
     expect(snapshot.environment?.key, key);
     expect(snapshot.providerBinding?.providerId, binding.providerId);
     expect(snapshot.providerBinding?.enabled, isTrue);
+  }, skip: databaseUrl == null ? 'DATABASE_URL not set' : false);
+
+  test('concurrent duplicate resource creates have one winner', () async {
+    final key = GatewayResourceKey(organizationId: unique('duplicate-org'));
+    final record = GatewayResourceRecord(
+      key: key,
+      kind: GatewayResourceKind.organization,
+      status: GatewayResourceStatus.active,
+      revision: 1,
+    );
+    final outcomes = await Future.wait([
+      store.putResource(record, actorId: 'writer-a'),
+      store.putResource(record, actorId: 'writer-b'),
+    ]);
+    expect(outcomes.where((value) => value).length, 1);
+    expect(outcomes.where((value) => !value).length, 1);
+  }, skip: databaseUrl == null ? 'DATABASE_URL not set' : false);
+
+  test('child resource cannot be created beneath a disabled parent', () async {
+    final organizationId = unique('disabled-org');
+    final organizationKey =
+        GatewayResourceKey(organizationId: organizationId);
+    await store.putResource(
+      GatewayResourceRecord(
+        key: organizationKey,
+        kind: GatewayResourceKind.organization,
+        status: GatewayResourceStatus.active,
+        revision: 1,
+      ),
+      actorId: 'integration-admin',
+    );
+    expect(
+      await store.setResourceStatus(
+        organizationKey,
+        GatewayResourceStatus.disabled,
+        expectedRevision: 1,
+        actorId: 'integration-admin',
+      ),
+      isTrue,
+    );
+    await expectLater(
+      store.putResource(
+        GatewayResourceRecord(
+          key: GatewayResourceKey(
+            organizationId: organizationId,
+            applicationId: unique('app'),
+          ),
+          kind: GatewayResourceKind.application,
+          status: GatewayResourceStatus.active,
+          revision: 1,
+        ),
+        actorId: 'integration-admin',
+      ),
+      throwsA(isA<StateError>()),
+    );
   }, skip: databaseUrl == null ? 'DATABASE_URL not set' : false);
 
   test('failed conditional writes do not append successful outbox events',
