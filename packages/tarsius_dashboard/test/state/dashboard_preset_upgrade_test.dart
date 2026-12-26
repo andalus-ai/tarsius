@@ -54,7 +54,9 @@ void main() {
       final previous = asVersionOne(installed);
       final panels = [
         previous.panels.first.copyWith(title: 'My availability'),
-        ...previous.panels.skip(1),
+        previous.panels[1],
+        previous.panels[2].copyWith(title: 'My latency'),
+        ...previous.panels.skip(3),
         const PanelDefinition(
           id: 'my-custom-panel',
           title: 'Custom panel',
@@ -69,8 +71,8 @@ void main() {
       expect(result.dashboard.panels.first.title, 'My availability');
       expect(result.dashboard.panels.any((p) => p.id == 'my-custom-panel'), isTrue);
       expect(result.dashboard.panels.singleWhere((p) => p.id == 'latency').title,
-          'p95 latency');
-      expect(result.preservedPanels, 2);
+          'My latency');
+      expect(result.preservedPanels, 3);
       expect(result.updatedPanels, 0);
     });
 
