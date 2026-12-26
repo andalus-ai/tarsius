@@ -99,6 +99,21 @@ void main() {
       );
     });
 
+    test('reports remote capability as unverified without blocking installation', () {
+      final preset = DashboardPresetCatalog.byId('incident-investigation')!;
+      final result = DashboardPresetValidator.validate(
+        preset,
+        providers: const [],
+        remoteQueryClientAvailable: true,
+      );
+
+      expect(result.isCompatible, isTrue);
+      expect(result.warningCount, 3);
+      expect(result.errorCount, 0);
+      expect(result.issues.every((issue) =>
+          issue.code == 'remote-capability-unverified'), isTrue);
+    });
+
     test('reports a panel and query signal mismatch', () {
       final source = DashboardPresetCatalog.byId('application-operations')!;
       final panel = source.dashboard.panels.last.copyWith(
