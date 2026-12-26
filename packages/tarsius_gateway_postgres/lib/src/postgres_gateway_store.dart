@@ -576,7 +576,7 @@ class PostgresGatewayStore
       Sql.named('''
         INSERT INTO tarsius_gateway_audit_outbox
           (event_type, aggregate_type, aggregate_key, actor_id, occurred_at, payload)
-        VALUES (@type, @aggregate, @key::jsonb, @actor, @at, @payload::jsonb)
+        VALUES (@type, @aggregate, CAST(@key AS jsonb), @actor, @at, CAST(@payload AS jsonb))
       '''),
       parameters: {
         'type': type,
