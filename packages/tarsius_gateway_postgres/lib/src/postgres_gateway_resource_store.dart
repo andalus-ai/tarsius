@@ -84,6 +84,9 @@ mixin _ResourceStoreMixin on _PostgresGatewayStoreBase
       required String actorId,
     }) {
       _validateActor(actorId);
+      if (!key.isValid || expectedRevision <= 0) {
+        throw ArgumentError('invalid_resource_update');
+      }
       return _pool.runTx((tx) async {
         final table = _resourceTable(key);
         final rows = await tx.execute(
@@ -199,6 +202,9 @@ mixin _ResourceStoreMixin on _PostgresGatewayStoreBase
       GatewayResourceKey resource,
       String providerId,
     ) async {
+      if (!resource.isEnvironment || providerId.trim().isEmpty || providerId.length > 512) {
+        throw ArgumentError('invalid_provider_binding');
+      }
       final rows = await _pool.execute(
         Sql.named('''
           SELECT enabled, revision FROM tarsius_gateway_provider_bindings
@@ -229,7 +235,12 @@ mixin _ResourceStoreMixin on _PostgresGatewayStoreBase
       required String actorId,
     }) {
       _validateActor(actorId);
-      if (!binding.resource.isEnvironment || binding.revision <= 0) {
+      if (!binding.resource.isValid ||
+          !binding.resource.isEnvironment ||
+          binding.providerId.trim().isEmpty ||
+          binding.providerId.length > 512 ||
+          binding.revision <= 0 ||
+          (expectedRevision != null && expectedRevision <= 0)) {
         throw ArgumentError('invalid_provider_binding');
       }
       return _pool.runTx((tx) async {
