@@ -111,7 +111,7 @@ class DashboardPresetValidator {
         (provider) => provider.type.capabilities.contains(capability),
       );
       if (matching.isEmpty) {
-          issues.add(_issue(
+        issues.add(_issue(
           panel,
           'provider-capability-missing',
           target != null && !target.startsWith('@')
