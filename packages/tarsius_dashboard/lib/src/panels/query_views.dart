@@ -1,5 +1,6 @@
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_ui/tarsius_ui.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -65,24 +66,37 @@ class LogListView extends ConsumerWidget {
     super.key,
     required this.spec,
     this.minLevel = LogLevel.trace,
+    this.filter = '',
   });
 
   final QuerySpec spec;
   final LogLevel minLevel;
 
+  /// Case-insensitive text filter over the line and its label values.
+  final String filter;
+
+  List<LogEntry> _visible(LogsResult r) {
+    final needle = filter.trim().toLowerCase();
+    return [
+      for (final e in r.entries)
+        if (e.level.index >= minLevel.index &&
+            (needle.isEmpty ||
+                e.line.toLowerCase().contains(needle) ||
+                e.labels.values.any((v) => v.toLowerCase().contains(needle))))
+          e,
+    ];
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) => AsyncBody<LogsResult>(
     value: ref.watch(logsResultProvider(spec)),
     onRetry: () => ref.invalidate(logsResultProvider(spec)),
-    isEmpty: (r) =>
-        r.entries.where((e) => e.level.index >= minLevel.index).isEmpty,
+    isEmpty: (r) => _visible(r).isEmpty,
     builder: (r) {
-      final rows = r.entries
-          .where((e) => e.level.index >= minLevel.index)
-          .toList();
+      final rows = _visible(r);
       return ListView.separated(
         itemCount: rows.length,
-        separatorBuilder: (_, __) => const Divider(height: 1),
+        separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, i) {
           final e = rows[i];
           final color = logLevelColor(context, e.level);
@@ -140,7 +154,7 @@ class EventListView extends ConsumerWidget {
         isEmpty: (r) => r.isEmpty,
         builder: (events) => ListView.separated(
           itemCount: events.length,
-          separatorBuilder: (_, __) => const Divider(height: 1),
+          separatorBuilder: (_, _) => const Divider(height: 1),
           itemBuilder: (context, i) {
             final e = events[i];
             final attrs = e.attributes.entries
@@ -206,7 +220,7 @@ class TraceListView extends ConsumerWidget {
           .fold<int>(1, (a, b) => b > a ? b : a);
       return ListView.separated(
         itemCount: r.traces.length,
-        separatorBuilder: (_, __) => const Divider(height: 1),
+        separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, i) {
           final t = r.traces[i];
           return Padding(

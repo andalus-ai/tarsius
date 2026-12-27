@@ -33,6 +33,32 @@ unsupported queries are reported by the normal panel query path.
 
 
 
+
+
+### Provider-aware preset validation
+
+Use `DashboardPresetValidator.validate` before installing or upgrading a
+catalog preset. Supply the currently configured `ProviderConfig` values and
+whether the operational event store is available. Validation checks:
+
+- each panel's renderer type agrees with its query signal (metrics, logs,
+  traces, or operational events);
+- the selected provider ID or primary-provider alias resolves to a provider
+  with the required capability;
+- operational event panels have an event store.
+
+The validator returns panel-scoped errors and warnings. Errors block install
+and upgrade in the console template browser; warnings do not. A host-supplied
+`MonitoringQueryClient` currently exposes no capability-discovery contract, so
+the console reports remote signal compatibility as unverified rather than
+pretending local provider configuration describes the remote server.
+
+This is a capability and panel-contract check, **not** a backend query-language
+parser. PromQL, LogQL, and other backend-specific expressions must still be
+validated by the corresponding provider or server. Provider support also does
+not guarantee that a particular metric or log stream exists in the selected
+tenant.
+
 ### Versioned upgrades and customization safety
 
 Each catalog entry has an integer `version` (starting at `1`). Increment it

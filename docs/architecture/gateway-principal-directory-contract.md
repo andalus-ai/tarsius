@@ -1,9 +1,9 @@
 # Gateway Principal Directory Contract
 
-Status: contract specification for G5. The repository currently defines the
-framework-neutral `GatewayPrincipalDirectory.resolve(issuer, subject)` SPI;
-this document specifies the production conformance requirements for host
-implementations. It does not claim that a durable directory adapter exists.
+Status: G5 storage-neutral service contract with an optional PostgreSQL
+implementation in `packages/tarsius_gateway_postgres`. The package persists
+principals, exact identity links, role assignments and revisions; its database
+integration tests are pending CI verification.
 
 ## Responsibility and trust boundary
 
@@ -134,9 +134,9 @@ Every host directory adapter must prove:
 
 ## Delivery boundary
 
-G5 is complete only when a concrete host-owned persistence adapter, migration
-and operational configuration exist, the conformance suite passes, and the
-host documents its revocation guarantee. This repository's SPI and this
-contract alone are not a production directory implementation. Keep database
-choices and host-specific identity tables outside `tarsius_gateway`; the
-framework-neutral package must remain reusable.
+The optional PostgreSQL package supplies a concrete adapter and versioned
+migration for the directory SPI. G5's production readiness still requires
+passing database conformance tests, host operational configuration, and a
+documented revocation guarantee. Keep database choices and host-specific
+identity tables outside `tarsius_gateway`; the framework-neutral package must
+remain reusable.

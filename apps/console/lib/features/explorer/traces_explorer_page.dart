@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'explore_seed.dart';
+import 'add_to_dashboard.dart';
 import 'explorer_widgets.dart';
+import 'query_history.dart';
 
 class TracesExplorerPage extends ConsumerStatefulWidget {
   const TracesExplorerPage({super.key});
@@ -26,7 +28,12 @@ class _TracesExplorerPageState extends ConsumerState<TracesExplorerPage> {
     limit: 50,
   );
 
-  void _run() => setState(() => _spec = _build());
+  void _run() {
+    ref
+        .read(queryHistoryProvider(SignalKind.traces).notifier)
+        .add(_controller.text);
+    setState(() => _spec = _build());
+  }
 
   @override
   void initState() {
@@ -61,6 +68,22 @@ class _TracesExplorerPageState extends ConsumerState<TracesExplorerPage> {
           _run();
         },
         onRun: _run,
+        history: ref.watch(queryHistoryProvider(SignalKind.traces)),
+        onPickHistory: (q) {
+          _controller.text = q;
+          _run();
+        },
+        onAddToDashboard: canAddToDashboard(ref)
+            ? () => addExplorerQueryToDashboard(
+                context,
+                ref,
+                type: PanelType.traceList,
+                spec: _spec,
+                title: _spec.expression.isEmpty
+                    ? 'Recent traces'
+                    : 'Traces: ${_spec.expression}',
+              )
+            : null,
       ),
       Expanded(
         child: Padding(

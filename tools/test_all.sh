@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.."
 (cd packages/tarsius_gateway_oidc && dart test)
 (cd packages/tarsius_gateway_directory && dart test)
 (cd packages/tarsius_gateway_registry && dart test)
+(cd packages/tarsius_gateway_postgres && dart test)
 (cd packages/tarsius_gateway_shelf && dart test)
 (cd packages/tarsius_http_client && dart test)
 (cd packages/tarsius_alerting && dart test)

@@ -103,4 +103,106 @@ void main() {
       throwsA(isA<ProviderException>()),
     );
   });
+
+  test('registry reports unsupported when provider has no validator', () async {
+    final provider = SimulatedProvider(
+      const ProviderConfig(
+        id: 'sim',
+        name: 'demo',
+        type: ProviderType.simulated,
+        baseUrl: '',
+      ),
+    );
+    final registry = ProviderRegistry([provider]);
+    final result = await registry.validateQuery(
+      '@metrics',
+      const QueryValidationRequest(
+        kind: SignalKind.metrics,
+        expression: 'up',
+      ),
+    );
+
+    expect(result.status, QueryValidationStatus.unsupported);
+  });
+
+  test('registry dispatches validation by explicit id and alias', () async {
+    final provider = _ValidatingSimulatedProvider();
+    final registry = ProviderRegistry([provider]);
+    const request = QueryValidationRequest(
+      kind: SignalKind.metrics,
+      expression: 'up',
+    );
+
+    final byId = await registry.validateQuery('validating', request);
+    final byAlias = await registry.validateQuery('@metrics', request);
+
+    expect(byId.status, QueryValidationStatus.valid);
+    expect(byAlias.status, QueryValidationStatus.valid);
+    expect(provider.validationCalls, 2);
+    expect(provider.queryCalls, 0);
+  });
+
+  test('empty expression is rejected before provider dispatch', () async {
+    final provider = _ValidatingSimulatedProvider();
+    final registry = ProviderRegistry([provider]);
+    final result = await registry.validateQuery(
+      'validating',
+      const QueryValidationRequest(
+        kind: SignalKind.metrics,
+        expression: '  ',
+      ),
+    );
+
+    expect(result.status, QueryValidationStatus.invalid);
+    expect(provider.validationCalls, 0);
+  });
+
+  test('validator failures become unavailable without leaking exceptions',
+      () async {
+    final provider = _ValidatingSimulatedProvider(throws: true);
+    final registry = ProviderRegistry([provider]);
+    final result = await registry.validateQuery(
+      'validating',
+      const QueryValidationRequest(
+        kind: SignalKind.metrics,
+        expression: 'up',
+      ),
+    );
+
+    expect(result.status, QueryValidationStatus.unavailable);
+    expect(result.diagnostics.join(), isNot(contains('secret-token')));
+  });
+}
+
+class _ValidatingSimulatedProvider extends SimulatedProvider
+    implements QueryValidationProvider {
+  _ValidatingSimulatedProvider({this.throws = false})
+      : super(const ProviderConfig(
+          id: 'validating',
+          name: 'validating',
+          type: ProviderType.simulated,
+          baseUrl: '',
+          bearerToken: 'secret-token',
+        ));
+
+  final bool throws;
+  int validationCalls = 0;
+  int queryCalls = 0;
+
+  @override
+  Future<QueryValidationResult> validateQuery(
+    QueryValidationRequest request,
+  ) async {
+    validationCalls++;
+    if (throws) throw StateError('secret-token backend failure');
+    return QueryValidationResult.valid(
+      normalizedExpression: request.expression.trim(),
+    );
+  }
+
+  @override
+  Future<MetricsResult> queryMetrics(MetricsQuery query) {
+    queryCalls++;
+    return super.queryMetrics(query);
+  }
 }
