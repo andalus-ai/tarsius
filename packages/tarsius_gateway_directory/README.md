@@ -31,9 +31,11 @@ must provide:
 5. Cross-replica consistency and documented revocation propagation.
 6. No token or secret persistence.
 
-A SQL schema and vendor-specific adapter belong in the host integration
-package, not this reusable service package. Do not claim production durability
-until a concrete adapter, migration, and integration tests exist.
+The optional `tarsius_gateway_postgres` package supplies a PostgreSQL
+implementation and migration without adding a database dependency to this
+service package. The host still owns migration execution, connection lifecycle,
+outbox delivery, backups, and its revocation guarantee. Do not claim production
+durability until its database integration suite passes in the target environment.
 
 ## Lifecycle semantics
 

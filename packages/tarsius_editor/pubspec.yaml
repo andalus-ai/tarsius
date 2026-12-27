@@ -18,6 +18,11 @@ dependencies:
   tarsius_ui:
     path: ../tarsius_ui
 
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
 # Tenun is consumed from git and itself requires a hosted tenun_core, which pub
 # only lets the ROOT package override. Keep this block identical in every package
 # that depends (transitively) on tarsius_ui so each one resolves when run on its own.

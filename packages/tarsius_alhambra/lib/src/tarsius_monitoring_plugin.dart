@@ -1,4 +1,5 @@
 import 'package:alhambra_plugin_api/alhambra_plugin_api.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:tarsius_embed/tarsius_embed.dart';
 

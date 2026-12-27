@@ -79,8 +79,7 @@ class GatewayDirectoryException implements Exception {
 /// database. The host supplies [GatewayDirectoryStore] and is responsible for
 /// migrations, transaction isolation, uniqueness constraints, backup, and
 /// multi-instance consistency.
-class PersistentGatewayPrincipalDirectory
-    implements GatewayPrincipalDirectory {
+class PersistentGatewayPrincipalDirectory implements GatewayPrincipalDirectory {
   PersistentGatewayPrincipalDirectory({
     required GatewayDirectoryStore store,
     DateTime Function()? clock,

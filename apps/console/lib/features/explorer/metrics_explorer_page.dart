@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'explore_seed.dart';
+import 'add_to_dashboard.dart';
 import 'explorer_widgets.dart';
+import 'query_history.dart';
 
 class MetricsExplorerPage extends ConsumerStatefulWidget {
   const MetricsExplorerPage({super.key});
@@ -33,7 +35,12 @@ class _MetricsExplorerPageState extends ConsumerState<MetricsExplorerPage> {
     );
   }
 
-  void _run() => setState(() => _spec = _build());
+  void _run() {
+    ref
+        .read(queryHistoryProvider(SignalKind.metrics).notifier)
+        .add(_controller.text);
+    setState(() => _spec = _build());
+  }
 
   @override
   void initState() {
@@ -68,13 +75,27 @@ class _MetricsExplorerPageState extends ConsumerState<MetricsExplorerPage> {
           _run();
         },
         onRun: _run,
+        history: ref.watch(queryHistoryProvider(SignalKind.metrics)),
+        onPickHistory: (q) {
+          _controller.text = q;
+          _run();
+        },
+        onAddToDashboard: canAddToDashboard(ref) && _spec.expression.isNotEmpty
+            ? () => addExplorerQueryToDashboard(
+                context,
+                ref,
+                type: PanelType.timeSeries,
+                spec: _spec,
+                title: suggestedPanelTitle(_spec.expression, 'Metrics'),
+              )
+            : null,
       ),
       Expanded(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: _spec.expression.isEmpty
               ? const EmptyView(message: 'Enter a query and press Run')
-              : TarsiusCard(child: MetricsChartView(spec: _spec)),
+              : TarsiusCard(child: MetricsExplorerView(spec: _spec)),
         ),
       ),
     ],

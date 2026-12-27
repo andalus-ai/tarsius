@@ -18,12 +18,17 @@ class TimeSeriesChart extends StatelessWidget {
     this.unit = '',
     this.minY,
     this.maxY,
+    this.colorIndexes,
   });
 
   final List<Series> series;
   final String unit;
   final double? minY;
   final double? maxY;
+
+  /// Palette index per series. Pass the original indexes when some series are
+  /// filtered out so each keeps its colour (the legend and table stay in sync).
+  final List<int>? colorIndexes;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +45,7 @@ class TimeSeriesChart extends StatelessWidget {
       aligned: aligned,
       scale: scale,
       maxY: maxY,
+      colorIndexes: colorIndexes,
     );
 
     return Column(
@@ -56,7 +62,9 @@ class TimeSeriesChart extends StatelessWidget {
         // Keyed on the data shape so Tenun rebuilds cleanly when series change.
         Expanded(
           child: KeyedSubtree(
-            key: ValueKey('${series.length}:${aligned.times.length}'),
+            key: ValueKey(
+              '${Object.hashAll(series.map((s) => s.name))}:${aligned.times.length}',
+            ),
             child: config.buildChart(),
           ),
         ),
