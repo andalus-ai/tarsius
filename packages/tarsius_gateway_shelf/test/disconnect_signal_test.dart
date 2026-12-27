@@ -31,10 +31,14 @@ class _Authenticator implements GatewayAuthenticator {
 }
 
 class _BlockingMetrics implements MetricsProvider {
+  final started = Completer<void>();
   final pending = Completer<MetricsResult>();
 
   @override
-  Future<MetricsResult> queryMetrics(MetricsQuery query) => pending.future;
+  Future<MetricsResult> queryMetrics(MetricsQuery query) {
+    if (!started.isCompleted) started.complete();
+    return pending.future;
+  }
 }
 
 class _Resolver implements ScopedProviderResolver {
@@ -42,11 +46,17 @@ class _Resolver implements ScopedProviderResolver {
   final MetricsProvider provider;
 
   @override
-  Future<MetricsProvider> metrics(TarsiusScope scope, String? providerId) async => provider;
+  Future<MetricsProvider> metrics(
+    TarsiusScope scope,
+    String? providerId,
+  ) async =>
+      provider;
   @override
-  Future<LogsProvider> logs(TarsiusScope scope, String? providerId) => throw UnimplementedError();
+  Future<LogsProvider> logs(TarsiusScope scope, String? providerId) =>
+      throw UnimplementedError();
   @override
-  Future<TracesProvider> traces(TarsiusScope scope, String? providerId) => throw UnimplementedError();
+  Future<TracesProvider> traces(TarsiusScope scope, String? providerId) =>
+      throw UnimplementedError();
 }
 
 class _Audit implements GatewayAuditSink {
@@ -92,8 +102,8 @@ void main() {
       handler.call,
     );
     final pendingResponse = wrapped(_request());
-    // The query is now waiting on the deliberately blocked provider.
-    await Future<void>.delayed(const Duration(milliseconds: 10));
+    // Wait until the query is blocked in the provider before disconnecting.
+    await provider.started.future;
     disconnected.complete();
 
     final response = await pendingResponse;
