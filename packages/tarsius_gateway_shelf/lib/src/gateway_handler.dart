@@ -102,6 +102,7 @@ class TarsiusGatewayHandler {
           scope: scope,
           query: query,
           providerId: providerId,
+          cancellation: cancellation,
         );
         return _json(200, {
           'elapsedMs': result.elapsed.inMilliseconds,
@@ -124,6 +125,7 @@ class TarsiusGatewayHandler {
         scope: scope,
         query: query,
         providerId: providerId,
+        cancellation: cancellation,
       );
       return _json(200, {
         'elapsedMs': result.elapsed.inMilliseconds,
