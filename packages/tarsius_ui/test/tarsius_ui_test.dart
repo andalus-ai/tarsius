@@ -102,4 +102,86 @@ void main() {
     expect(find.text('112 req/s'), findsOneWidget);
     expect(find.text('▲ 12.4% vs 15m ago'), findsOneWidget);
   });
+
+  group('SeriesStatsTable', () {
+    const stats = [
+      SeriesStats(name: 'a', count: 3, last: 5, min: 1, max: 9, avg: 4),
+      SeriesStats(name: 'b', count: 3, last: 9, min: 2, max: 9, avg: 6),
+      SeriesStats(name: 'c', count: 3, last: 1, min: 0, max: 3, avg: 2),
+    ];
+
+    Widget host({
+      Set<String> hidden = const {},
+      ValueChanged<String>? onToggle,
+      int maxRows = 200,
+    }) => MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 700,
+          height: 400,
+          child: SeriesStatsTable(
+            stats: stats,
+            hidden: hidden,
+            onToggle: onToggle,
+            maxRows: maxRows,
+          ),
+        ),
+      ),
+    );
+
+    double y(WidgetTester tester, String text) =>
+        tester.getTopLeft(find.text(text)).dy;
+
+    testWidgets('lists every series with its numbers', (tester) async {
+      await tester.pumpWidget(host());
+      for (final name in ['a', 'b', 'c']) {
+        expect(find.text(name), findsOneWidget);
+      }
+      expect(find.text('9.00'), findsWidgets);
+      expect(y(tester, 'a'), lessThan(y(tester, 'b')));
+      expect(y(tester, 'b'), lessThan(y(tester, 'c')));
+    });
+
+    testWidgets('tapping a row reports the series name', (tester) async {
+      final toggled = <String>[];
+      await tester.pumpWidget(host(onToggle: toggled.add));
+      await tester.tap(find.text('b'));
+      await tester.pump();
+      expect(toggled, ['b']);
+    });
+
+    testWidgets('sorts by a numeric column, then reverses on a second tap', (
+      tester,
+    ) async {
+      await tester.pumpWidget(host());
+      await tester.tap(find.text('Last'));
+      await tester.pumpAndSettle();
+      expect(y(tester, 'c'), lessThan(y(tester, 'a')));
+      expect(y(tester, 'a'), lessThan(y(tester, 'b')));
+
+      await tester.tap(find.text('Last'));
+      await tester.pumpAndSettle();
+      expect(y(tester, 'b'), lessThan(y(tester, 'a')));
+      expect(y(tester, 'a'), lessThan(y(tester, 'c')));
+    });
+
+    testWidgets('summarises rows beyond maxRows', (tester) async {
+      await tester.pumpWidget(host(maxRows: 2));
+      expect(find.text('Showing 2 of 3 series'), findsOneWidget);
+      expect(find.text('c'), findsNothing);
+    });
+
+    testWidgets('missing values are shown as a dash', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SeriesStatsTable(
+              stats: [SeriesStats(name: 'empty', count: 0)],
+            ),
+          ),
+        ),
+      );
+      expect(find.text('–'), findsNWidgets(4));
+    });
+  });
 }

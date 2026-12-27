@@ -1,0 +1,18 @@
+name: tarsius_gateway_postgres
+description: Optional PostgreSQL persistence adapters for the Tarsius gateway directory and resource registry.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.9.0
+dependencies:
+  postgres: ^3.8.0
+  tarsius_core:
+    path: ../tarsius_core
+  tarsius_gateway:
+    path: ../tarsius_gateway
+  tarsius_gateway_directory:
+    path: ../tarsius_gateway_directory
+  tarsius_gateway_registry:
+    path: ../tarsius_gateway_registry
+dev_dependencies:
+  test: ^1.25.0

@@ -20,6 +20,99 @@ abstract interface class GatewayPrincipalDirectory {
 
 /// Resolves providers only within a server-authorized scope. Implementations
 /// must load connection secrets from server-side storage, never from requests.
+/// Optional asynchronous authorization guard for deployments whose grants
+/// must be checked against a live resource registry. Return false to deny.
+/// Implementations must fail closed when their backing store is unavailable.
+abstract interface class GatewayAuthorizationGuard {
+  Future<bool> isAuthorized({
+    required Principal principal,
+    required Permission permission,
+    required TarsiusScope scope,
+  });
+}
+
+/// Optional final authorization checkpoint. It is invoked after provider
+/// resolution and immediately before the upstream query is dispatched.
+/// Implementations must re-read authoritative grant and target-binding state;
+/// this is a point-in-time check, not cancellation of an already dispatched call.
+abstract interface class GatewayExecutionAuthorizationGuard {
+  Future<bool> isAuthorizedForExecution({
+    required Principal principal,
+    required Permission permission,
+    required TarsiusScope scope,
+    required String? providerId,
+  });
+}
+
+/// Per-query execution metadata passed to providers that opt into
+/// cooperative cancellation. A provider should stop work when [cancellation]
+/// emits or when [deadline] is reached, and release any acquired resources.
+class GatewayExecutionContext {
+  GatewayExecutionContext._(this.deadline, this._clock);
+
+  final DateTime deadline;
+  final DateTime Function() _clock;
+  Duration get remaining {
+    final value = deadline.difference(_clock().toUtc());
+    return value.isNegative ? Duration.zero : value;
+  }
+
+  final StreamController<void> _cancellation =
+      StreamController<void>.broadcast();
+  final Completer<void> _cancelled = Completer<void>();
+  bool _isCancelled = false;
+
+  Stream<void> get cancellation => _cancellation.stream;
+  Future<void> get whenCancelled => _cancelled.future;
+  bool get isCancelled => _isCancelled;
+
+  /// Throws a safe gateway exception when cancellation or the deadline applies.
+  void throwIfCancelled() {
+    if (_isCancelled) {
+      throw const GatewayException('query_cancelled', 499);
+    }
+    if (!_clock().toUtc().isBefore(deadline)) {
+      throw const GatewayException('upstream_timeout', 504);
+    }
+  }
+
+  void _cancel() {
+    if (_isCancelled) return;
+    _isCancelled = true;
+    _cancelled.complete();
+    _cancellation.add(null);
+    _cancellation.close();
+  }
+
+  void _finish() {
+    if (!_cancellation.isClosed) _cancellation.close();
+  }
+}
+
+/// Optional provider capability for cooperative metrics-query cancellation.
+abstract interface class CancellableMetricsProvider implements MetricsProvider {
+  Future<MetricsResult> queryMetricsWithContext(
+    MetricsQuery query,
+    GatewayExecutionContext context,
+  );
+}
+
+/// Optional provider capability for cooperative logs-query cancellation.
+abstract interface class CancellableLogsProvider implements LogsProvider {
+  Future<LogsResult> queryLogsWithContext(
+    LogsQuery query,
+    GatewayExecutionContext context,
+  );
+}
+
+/// Optional provider capability for cooperative traces-query cancellation.
+abstract interface class CancellableTracesProvider implements TracesProvider {
+  Future<TracesResult> queryTracesWithContext(
+    TracesQuery query,
+    GatewayExecutionContext context,
+  );
+}
+
 abstract interface class ScopedProviderResolver {
   Future<MetricsProvider> metrics(TarsiusScope scope, String? providerId);
   Future<LogsProvider> logs(TarsiusScope scope, String? providerId);
@@ -113,12 +206,14 @@ class MonitoringQueryGateway {
     required GatewayAuthenticator authenticator,
     required ScopedProviderResolver providers,
     required GatewayAuditSink audit,
+    GatewayAuthorizationGuard? authorizationGuard,
     GatewayPolicy policy = const GatewayPolicy(),
     PrincipalConcurrencyLimiter? limiter,
     DateTime Function()? clock,
   })  : _authenticator = authenticator,
         _providers = providers,
         _audit = audit,
+        _authorizationGuard = authorizationGuard,
         _policy = policy,
         _limiter = limiter ??
             PrincipalConcurrencyLimiter(
@@ -129,6 +224,7 @@ class MonitoringQueryGateway {
   final GatewayAuthenticator _authenticator;
   final ScopedProviderResolver _providers;
   final GatewayAuditSink _audit;
+  final GatewayAuthorizationGuard? _authorizationGuard;
   final GatewayPolicy _policy;
   final PrincipalConcurrencyLimiter _limiter;
   final DateTime Function() _clock;
@@ -174,33 +270,115 @@ class MonitoringQueryGateway {
     }
   }
 
+  Future<void> _checkExecutionAuthorization({
+    required Principal principal,
+    required Permission permission,
+    required TarsiusScope scope,
+    required String? providerId,
+    required GatewayExecutionContext context,
+  }) async {
+    final guard = _authorizationGuard;
+    if (guard == null) return;
+    try {
+      final executionGuard = guard;
+      final bool allowed;
+      if (executionGuard is GatewayExecutionAuthorizationGuard) {
+        final checkpoint = executionGuard as GatewayExecutionAuthorizationGuard;
+        allowed = await checkpoint
+            .isAuthorizedForExecution(
+              principal: principal,
+              permission: permission,
+              scope: scope,
+              providerId: providerId,
+            )
+            .timeout(context.remaining);
+      } else {
+        allowed = await guard
+            .isAuthorized(
+              principal: principal,
+              permission: permission,
+              scope: scope,
+            )
+            .timeout(context.remaining);
+      }
+      if (!allowed) throw const GatewayException('forbidden', 403);
+    } on GatewayException {
+      rethrow;
+    } on TimeoutException {
+      throw const GatewayException('authorization_unavailable', 503);
+    } on Exception {
+      throw const GatewayException('authorization_unavailable', 503);
+    }
+  }
+
   Future<T> _execute<T>({
     required Principal principal,
     required Permission permission,
     required TarsiusScope scope,
     required String? providerId,
-    required Future<T> Function() action,
+    required Future<T> Function(GatewayExecutionContext context) action,
+    Stream<void>? cancellation,
   }) async {
     final started = _clock().toUtc();
     String outcome = 'denied';
     String? reason;
+    final context = GatewayExecutionContext._(
+      started.add(_policy.requestTimeout),
+      _clock,
+    );
+    final cancellationSubscription = cancellation?.listen(
+      (_) => context._cancel(),
+      onError: (_) => context._cancel(),
+    );
     try {
       _authorize(principal, permission, scope);
+      final guard = _authorizationGuard;
+      if (guard != null) {
+        final bool allowed;
+        try {
+          allowed = await Future.any<bool>([
+            guard.isAuthorized(
+              principal: principal,
+              permission: permission,
+              scope: scope,
+            ),
+            context.whenCancelled.then<bool>(
+              (_) => throw const GatewayException('query_cancelled', 499),
+            ),
+          ]).timeout(context.remaining);
+        } on GatewayException {
+          rethrow;
+        } on TimeoutException {
+          rethrow;
+        } on Exception {
+          throw const GatewayException('authorization_unavailable', 503);
+        }
+        if (!allowed) {
+          throw const GatewayException('forbidden', 403);
+        }
+      }
+      context.throwIfCancelled();
       final result = await _limiter.run(
         principal.id,
-        () => action().timeout(_policy.requestTimeout),
+        () => Future.any<T>([
+          action(context),
+          context.whenCancelled.then<T>(
+            (_) => throw const GatewayException('query_cancelled', 499),
+          ),
+        ]).timeout(context.remaining),
       );
       outcome = 'success';
       return result;
+    } on TimeoutException {
+      context._cancel();
+      reason = 'upstream_timeout';
+      throw const GatewayException('upstream_timeout', 504);
     } on GatewayException catch (e) {
       reason = e.code;
       rethrow;
     } on AccessDeniedException {
       reason = 'forbidden';
       throw GatewayException('forbidden', 403);
-    } on TimeoutException {
-      reason = 'upstream_timeout';
-      throw const GatewayException('upstream_timeout', 504);
     } on ProviderException {
       reason = 'provider_unavailable';
       throw const GatewayException('provider_unavailable', 502);
@@ -208,6 +386,8 @@ class MonitoringQueryGateway {
       reason = 'upstream_failure';
       throw const GatewayException('upstream_failure', 502);
     } finally {
+      await cancellationSubscription?.cancel();
+      context._finish();
       await _audit.record(
         GatewayAuditRecord(
           actorId: principal.id,
@@ -227,6 +407,7 @@ class MonitoringQueryGateway {
     required TarsiusScope scope,
     required MetricsQuery query,
     String? providerId,
+    Stream<void>? cancellation,
   }) async {
     final principal = await _principal(bearerToken);
     _validateScope(scope);
@@ -243,8 +424,21 @@ class MonitoringQueryGateway {
       permission: Permission.metricsQuery,
       scope: scope,
       providerId: providerId,
-      action: () async =>
-          (await _providers.metrics(scope, providerId)).queryMetrics(query),
+      cancellation: cancellation,
+      action: (context) async {
+        final provider = await _providers.metrics(scope, providerId);
+        await _checkExecutionAuthorization(
+          principal: principal,
+          permission: Permission.metricsQuery,
+          scope: scope,
+          providerId: providerId,
+          context: context,
+        );
+        context.throwIfCancelled();
+        return provider is CancellableMetricsProvider
+            ? provider.queryMetricsWithContext(query, context)
+            : provider.queryMetrics(query);
+      },
     );
   }
 
@@ -253,6 +447,7 @@ class MonitoringQueryGateway {
     required TarsiusScope scope,
     required LogsQuery query,
     String? providerId,
+    Stream<void>? cancellation,
   }) async {
     final principal = await _principal(bearerToken);
     _validateScope(scope);
@@ -267,8 +462,21 @@ class MonitoringQueryGateway {
       permission: Permission.logsQuery,
       scope: scope,
       providerId: providerId,
-      action: () async =>
-          (await _providers.logs(scope, providerId)).queryLogs(query),
+      cancellation: cancellation,
+      action: (context) async {
+        final provider = await _providers.logs(scope, providerId);
+        await _checkExecutionAuthorization(
+          principal: principal,
+          permission: Permission.logsQuery,
+          scope: scope,
+          providerId: providerId,
+          context: context,
+        );
+        context.throwIfCancelled();
+        return provider is CancellableLogsProvider
+            ? provider.queryLogsWithContext(query, context)
+            : provider.queryLogs(query);
+      },
     );
   }
 
@@ -277,6 +485,7 @@ class MonitoringQueryGateway {
     required TarsiusScope scope,
     required TracesQuery query,
     String? providerId,
+    Stream<void>? cancellation,
   }) async {
     final principal = await _principal(bearerToken);
     _validateScope(scope);
@@ -291,8 +500,21 @@ class MonitoringQueryGateway {
       permission: Permission.tracesQuery,
       scope: scope,
       providerId: providerId,
-      action: () async =>
-          (await _providers.traces(scope, providerId)).queryTraces(query),
+      cancellation: cancellation,
+      action: (context) async {
+        final provider = await _providers.traces(scope, providerId);
+        await _checkExecutionAuthorization(
+          principal: principal,
+          permission: Permission.tracesQuery,
+          scope: scope,
+          providerId: providerId,
+          context: context,
+        );
+        context.throwIfCancelled();
+        return provider is CancellableTracesProvider
+            ? provider.queryTracesWithContext(query, context)
+            : provider.queryTraces(query);
+      },
     );
   }
 }

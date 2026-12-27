@@ -1,8 +1,6 @@
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:tarsius_core/tarsius_core.dart' show Permission;
-
 import 'access_state.dart';
 import 'extension_state.dart';
 

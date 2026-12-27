@@ -1,5 +1,3 @@
-library tarsius_dashboard;
-
 export 'src/panels/panel_decorator.dart';
 export 'src/panels/panel_menu.dart';
 export 'src/panels/panel_registry.dart';
@@ -17,6 +15,7 @@ export 'src/templates/default_dashboards.dart';
 export 'src/templates/dashboard_presets.dart';
 export 'src/templates/dashboard_preset_validator.dart';
 export 'src/view/dashboard_view.dart';
+export 'src/view/metrics_explorer_view.dart';
 export 'src/view/refresh_controls.dart';
 export 'src/view/time_range_picker.dart';
 export 'src/view/scope_selector.dart';

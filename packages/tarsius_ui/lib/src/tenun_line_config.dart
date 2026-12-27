@@ -16,6 +16,7 @@ LineChartConfig buildTenunLineConfig({
   required AlignedSeries aligned,
   required ChartScale scale,
   double? maxY,
+  List<int>? colorIndexes,
 }) {
   final scheme = Theme.of(context).colorScheme;
   final dark = Theme.of(context).brightness == Brightness.dark;
@@ -29,7 +30,11 @@ LineChartConfig buildTenunLineConfig({
           type: tn.ChartType.line,
           name: series[i].name,
           data: [for (final v in aligned.values[i]) v * scale.factor],
-          color: seriesColor(i),
+          color: seriesColor(
+            colorIndexes != null && i < colorIndexes.length
+                ? colorIndexes[i]
+                : i,
+          ),
           width: 1.8,
         ),
     ],
