@@ -107,6 +107,9 @@ class DashboardDefinition {
     this.description = '',
     required this.panels,
     this.readOnly = false,
+    this.presetId,
+    this.presetVersion,
+    this.presetBaselinePanels = const [],
   });
 
   final String id;
@@ -117,12 +120,22 @@ class DashboardDefinition {
   /// True for dashboards contributed by a [MonitoringExtension].
   final bool readOnly;
 
+  /// Catalog origin for an installed preset; null for ordinary dashboards.
+  final String? presetId;
+  final int? presetVersion;
+
+  /// Last installed catalog panel definitions, used for safe three-way upgrades.
+  final List<PanelDefinition> presetBaselinePanels;
+
   DashboardDefinition copyWith({
     String? id,
     String? name,
     String? description,
     List<PanelDefinition>? panels,
     bool? readOnly,
+    String? presetId,
+    int? presetVersion,
+    List<PanelDefinition>? presetBaselinePanels,
   }) =>
       DashboardDefinition(
         id: id ?? this.id,
@@ -130,6 +143,9 @@ class DashboardDefinition {
         description: description ?? this.description,
         panels: panels ?? this.panels,
         readOnly: readOnly ?? this.readOnly,
+        presetId: presetId ?? this.presetId,
+        presetVersion: presetVersion ?? this.presetVersion,
+        presetBaselinePanels: presetBaselinePanels ?? this.presetBaselinePanels,
       );
 
   Map<String, dynamic> toJson() => {
@@ -137,6 +153,10 @@ class DashboardDefinition {
         'name': name,
         'description': description,
         'panels': panels.map((p) => p.toJson()).toList(),
+        if (presetId != null) 'presetId': presetId,
+        if (presetVersion != null) 'presetVersion': presetVersion,
+        if (presetBaselinePanels.isNotEmpty)
+          'presetBaselinePanels': presetBaselinePanels.map((p) => p.toJson()).toList(),
       };
 
   factory DashboardDefinition.fromJson(Map<String, dynamic> j) =>
@@ -147,6 +167,11 @@ class DashboardDefinition {
         panels: (j['panels'] as List)
             .map((e) =>
                 PanelDefinition.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        presetId: j['presetId'] as String?,
+        presetVersion: (j['presetVersion'] as num?)?.toInt(),
+        presetBaselinePanels: (j['presetBaselinePanels'] as List? ?? const [])
+            .map((e) => PanelDefinition.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList(),
       );
 }

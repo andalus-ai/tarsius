@@ -11,6 +11,7 @@ export 'src/key_value_store.dart';
 export 'src/monitoring_query_client.dart';
 export 'src/operational_event.dart';
 export 'src/provider_spi.dart';
+export 'src/query_validation.dart';
 export 'src/queries.dart';
 export 'src/rbac.dart';
 export 'src/query_template.dart';

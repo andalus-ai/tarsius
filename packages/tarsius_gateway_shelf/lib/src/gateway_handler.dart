@@ -42,7 +42,7 @@ class TarsiusGatewayHandler {
       return _error(405, 'method_not_allowed');
     }
 
-    final path = request.url.path;
+    final path = request.requestedUri.path;
     if (path != _metricsPath && path != _logsPath && path != _tracesPath) {
       return _error(404, 'not_found');
     }
