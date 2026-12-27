@@ -55,3 +55,41 @@ All routes require `Authorization: Bearer <token>` and
 This package is an HTTP binding, not an identity provider, secret vault,
 resource registry, durable audit implementation, or distributed limiter.
 Those remain required before production multi-tenant deployment.
+
+## Client-disconnect cancellation
+
+Shelf does not provide a portable event that tells an application handler
+that the peer disconnected after the request body has been consumed. The
+handler therefore does **not** infer disconnects from request-body stream
+completion, response writes, or arbitrary timeouts.
+
+A hosting integration that can observe the underlying connection lifecycle
+may supply a replayable `Future<void>` through
+`TarsiusGatewayDisconnectSignal` and
+`tarsiusGatewayDisconnectMiddleware`:
+
+```dart
+final handler = const Pipeline()
+    .addMiddleware(
+      tarsiusGatewayDisconnectMiddleware((request) {
+        // Return a signal backed by the host's actual connection lifecycle.
+        // Return null when this hosting stack cannot observe disconnects.
+        return disconnectSignals.signalFor(request);
+      }),
+    )
+    .addHandler(TarsiusGatewayHandler(gateway).call);
+```
+
+`disconnectSignals` above is deliberately host-owned: implement it only
+when the server/runtime exposes a trustworthy per-request disconnect event.
+The future must complete when the peer disconnects and must not be derived
+from client-controlled headers, request JSON, or a guessed timer. The
+middleware places the signal in server-side Shelf request context; the
+handler passes it to the gateway for metrics, logs, and traces queries.
+Because the signal is a Future, a disconnect observed before the query starts
+is replayed rather than lost.
+
+If the host cannot observe a disconnect, return `null`. Request deadlines
+and explicit cancellation supplied through other trusted paths still apply.
+Cancellation is cooperative: the gateway stops waiting and signals opted-in
+providers, but legacy providers or remote backend computation may continue.
