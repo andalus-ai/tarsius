@@ -4,6 +4,8 @@ import 'package:shelf/shelf.dart';
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_gateway/tarsius_gateway.dart';
 
+import 'disconnect_signal.dart';
+
 /// Shelf HTTP binding for [MonitoringQueryGateway].
 ///
 /// Mount this handler at the application root. It owns only HTTP parsing,
@@ -58,6 +60,8 @@ class TarsiusGatewayHandler {
 
     try {
       final payload = await _readJson(request);
+      final disconnect = TarsiusGatewayDisconnectSignal.fromRequest(request);
+      final cancellation = disconnect?.cancellation;
       final scope = _parseScope(payload['scope']);
       final providerId = _parseProviderId(payload['providerId']);
 
@@ -68,6 +72,7 @@ class TarsiusGatewayHandler {
           scope: scope,
           query: query,
           providerId: providerId,
+          cancellation: cancellation,
         );
         return _json(200, {
           'elapsedMs': result.elapsed.inMilliseconds,
