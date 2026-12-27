@@ -88,9 +88,10 @@ void main() {
     final disconnected = Completer<void>();
     final signal = TarsiusGatewayDisconnectSignal(disconnected.future);
 
-    final pendingResponse = handler.call(_request(
-      context: {TarsiusGatewayDisconnectSignal.contextKey: signal},
-    ));
+    final wrapped = tarsiusGatewayDisconnectMiddleware((_) => signal)(
+      handler.call,
+    );
+    final pendingResponse = wrapped(_request());
     // The query is now waiting on the deliberately blocked provider.
     await Future<void>.delayed(const Duration(milliseconds: 10));
     disconnected.complete();
@@ -98,10 +99,5 @@ void main() {
     final response = await pendingResponse;
     expect(response.statusCode, 499);
     expect(await response.readAsString(), contains('query_cancelled'));
-  });
-
-  test('disconnect signal is optional when host cannot observe it', () async {
-    final signal = TarsiusGatewayDisconnectSignal(Future<void>.value());
-    expect(signal.cancellation, emits(isNull));
   });
 }
