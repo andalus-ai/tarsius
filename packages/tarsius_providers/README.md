@@ -14,55 +14,22 @@ Telemetry provider adapters and provider resolution for TARSIUS.
 
 Providers may optionally implement the core `QueryValidationProvider`
 interface. The provider registry dispatches validation using the same explicit
-provider ID or primary-provider alias used for query routing:
+provider ID or primary-provider alias used for query routing. Validation is
+separate from query execution; built-in adapters report unsupported until a
+reliable non-executing validator exists.
 
-```dart
-final result = await registry.validateQuery(
-  '@metrics',
-  const QueryValidationRequest(
-    kind: SignalKind.metrics,
-    expression: 'up',
-  ),
-);
+## Request-scoped HTTP cancellation
 
-switch (result.status) {
-  case QueryValidationStatus.valid:
-    // The provider accepted the expression.
-    break;
-  case QueryValidationStatus.invalid:
-    // Provider diagnostics explain the syntax/semantic problem.
-    break;
-  case QueryValidationStatus.unsupported:
-    // No validator is implemented by this adapter.
-    break;
-  case QueryValidationStatus.unavailable:
-    // A validator exists but could not complete its check.
-    break;
-}
-```
+Prometheus, Loki and Tempo expose context-aware query methods accepting
+`ProviderExecutionContext`. The shared transport uses `http.AbortableRequest`
+to abort only the individual upstream request. It does not close an injected
+or shared HTTP client.
 
-Validation is deliberately separate from telemetry query execution. The
-registry does not run a query as a syntax check, and it does not infer validity
-from provider connectivity or capability support. An adapter without the
-optional interface returns `unsupported`; transient validation failures
-should return `unavailable`. Neither state should be treated as an invalid
-expression.
+For gateway integrations, wrap the concrete adapter with
+`GatewayPrometheusProviderAdapter`, `GatewayLokiProviderAdapter` or
+`GatewayTempoProviderAdapter` from `tarsius_gateway`. This bridges the
+gateway's cancellation/deadline context to the provider package without making
+the provider package depend on the gateway.
 
-The built-in Prometheus, Loki and Tempo adapters currently expose query
-execution but do not claim to parse PromQL, LogQL or TraceQL. They therefore
-remain `unsupported` until a reliable, non-executing validation mechanism is
-implemented. This avoids treating a successful data query as a syntax check or
-introducing incomplete hand-written parsers.
-
-Validation requests intentionally contain only signal kind and expression.
-Provider credentials and tenant authorization context are not copied into the
-request or diagnostics. Remote adapters must use their configured credentials
-securely and avoid returning secrets in diagnostic messages.
-
-## Development
-
-Run package tests from this directory:
-
-```sh
-dart test
-```
+Custom HTTP clients must honor abortable requests. Aborting the HTTP request
+does not prove that the remote telemetry backend stopped its internal query.
