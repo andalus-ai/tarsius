@@ -29,8 +29,9 @@ class ProviderRegistry {
       );
     }
     final p = find(target);
-    if (p == null)
+    if (p == null) {
       throw ProviderException('Provider "$target" is not registered.');
+    }
     if (p is! T) {
       throw ProviderException(
         'Provider "${p.config.name}" does not support this signal.',
@@ -38,7 +39,6 @@ class ProviderRegistry {
     }
     return p as T;
   }
-
 
   /// Validates a query using the selected provider's optional validation SPI.
   ///
@@ -77,7 +77,9 @@ class ProviderRegistry {
     }
 
     try {
-      return await provider.validateQuery(request);
+      // Keep the optional capability's static type: TelemetryProvider does not
+      // itself declare validateQuery.
+      return await (provider as QueryValidationProvider).validateQuery(request);
     } catch (_) {
       // Do not forward arbitrary adapter exceptions: they may contain URLs,
       // credentials, request payloads or other sensitive backend details.
