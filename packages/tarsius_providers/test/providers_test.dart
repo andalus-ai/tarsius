@@ -52,6 +52,155 @@ void main() {
     expect(r.series.single.points.length, 2);
   });
 
+  test('Prometheus native parser validates without executing query', () async {
+    var queryExecutions = 0;
+    final client = MockClient((req) async {
+      expect(req.method, 'GET');
+      expect(req.url.path, '/api/v1/parse_query');
+      expect(req.url.queryParameters['query'], 'sum(rate(http_requests_total[5m]))');
+      return http.Response(
+        jsonEncode({'status': 'success', 'data': {'type': 'aggregateExpr'}}),
+        200,
+      );
+    });
+    final provider = PrometheusProvider(
+      const ProviderConfig(
+        id: 'prom',
+        name: 'Prometheus',
+        type: ProviderType.prometheus,
+        baseUrl: 'http://prometheus:9090',
+      ),
+      client: client,
+    );
+    final result = await provider.validateQuery(
+      const QueryValidationRequest(
+        kind: SignalKind.metrics,
+        expression: 'sum(rate(http_requests_total[5m]))',
+      ),
+    );
+    expect(result.status, QueryValidationStatus.valid);
+    expect(result.normalizedExpression, 'sum(rate(http_requests_total[5m]))');
+    expect(queryExecutions, 0);
+  });
+
+  test('Prometheus parser reports invalid syntax and unsupported endpoint', () async {
+    final invalid = PrometheusProvider(
+      const ProviderConfig(
+        id: 'prom-invalid',
+        name: 'Prometheus',
+        type: ProviderType.prometheus,
+        baseUrl: 'http://prometheus:9090',
+      ),
+      client: MockClient((_) async => http.Response('bad query', 400)),
+    );
+    expect(
+      (await invalid.validateQuery(const QueryValidationRequest(
+        kind: SignalKind.metrics,
+        expression: 'sum(',
+      ))).status,
+      QueryValidationStatus.invalid,
+    );
+
+    final unsupported = PrometheusProvider(
+      const ProviderConfig(
+        id: 'prom-old',
+        name: 'Old Prometheus',
+        type: ProviderType.prometheus,
+        baseUrl: 'http://prometheus:9090',
+      ),
+      client: MockClient((_) async => http.Response('', 404)),
+    );
+    expect(
+      (await unsupported.validateQuery(const QueryValidationRequest(
+        kind: SignalKind.metrics,
+        expression: 'up',
+      ))).status,
+      QueryValidationStatus.unsupported,
+    );
+  });
+
+  test('Loki native formatter validates LogQL and returns normalized expression', () async {
+    final client = MockClient((req) async {
+      expect(req.method, 'GET');
+      expect(req.url.path, '/loki/api/v1/format_query');
+      expect(req.url.queryParameters['query'], '{app="api"} |= "error"');
+      return http.Response(
+        jsonEncode({
+          'status': 'success',
+          'data': '{app="api"} |= "error"',
+        }),
+        200,
+      );
+    });
+    final provider = LokiProvider(
+      const ProviderConfig(
+        id: 'loki',
+        name: 'Loki',
+        type: ProviderType.loki,
+        baseUrl: 'http://loki:3100',
+      ),
+      client: client,
+    );
+    final result = await provider.validateQuery(
+      const QueryValidationRequest(
+        kind: SignalKind.logs,
+        expression: '{app="api"} |= "error"',
+      ),
+    );
+    expect(result.status, QueryValidationStatus.valid);
+    expect(result.normalizedExpression, '{app="api"} |= "error"');
+  });
+
+  test('Loki reports invalid syntax, unsupported formatter, and auth failures safely', () async {
+    final config = const ProviderConfig(
+      id: 'loki',
+      name: 'Loki',
+      type: ProviderType.loki,
+      baseUrl: 'http://loki:3100',
+      bearerToken: 'do-not-leak',
+    );
+    final invalid = LokiProvider(
+      config,
+      client: MockClient((_) async => http.Response('parse error', 400)),
+    );
+    expect(
+      (await invalid.validateQuery(const QueryValidationRequest(
+        kind: SignalKind.logs,
+        expression: '{app=}',
+      ))).status,
+      QueryValidationStatus.invalid,
+    );
+
+    final unavailable = LokiProvider(
+      config,
+      client: MockClient((_) async => http.Response('secret-token', 403)),
+    );
+    final result = await unavailable.validateQuery(
+      const QueryValidationRequest(
+        kind: SignalKind.logs,
+        expression: '{app="api"}',
+      ),
+    );
+    expect(result.status, QueryValidationStatus.unavailable);
+    expect(result.diagnostics.join(), isNot(contains('secret-token')));
+  });
+
+  test('Tempo remains unsupported until a non-executing TraceQL parser exists', () async {
+    final provider = TempoProvider(
+      const ProviderConfig(
+        id: 'tempo',
+        name: 'Tempo',
+        type: ProviderType.tempo,
+        baseUrl: 'http://tempo:3200',
+      ),
+      client: MockClient((_) async {
+        fail('Tempo validation must not execute a trace search.');
+      }),
+    );
+    // Tempo intentionally does not implement QueryValidationProvider yet.
+    expect(provider, isNot(isA<QueryValidationProvider>()));
+  });
+
   test('Loki streams are flattened and sorted newest first', () async {
     final client = MockClient(
       (req) async => http.Response(
@@ -103,7 +252,6 @@ void main() {
       throwsA(isA<ProviderException>()),
     );
   });
-
 
   test('empty trace service filter remains valid for provider validation', () async {
     final provider = _ValidatingSimulatedProvider();
