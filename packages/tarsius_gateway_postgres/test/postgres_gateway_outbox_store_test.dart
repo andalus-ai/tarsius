@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:postgres/postgres.dart';
 import 'package:test/test.dart';
 import 'package:tarsius_core/tarsius_core.dart';
-import 'package:tarsius_gateway_outbox/tarsius_gateway_outbox.dart';
 import 'package:tarsius_gateway_postgres/tarsius_gateway_postgres.dart';
 
 void main() {
@@ -110,29 +109,35 @@ void main() {
     );
   }, skip: integrationSkip);
 
-  test('claim and publish settlement are fenced by the current lease', () async {
-    final eventId = await createEvent();
-    final now = DateTime.now().toUtc().add(const Duration(seconds: 1));
-    final leases = await outboxStore.claimBatch(
-      limit: 10,
-      now: now,
-      leaseDuration: const Duration(seconds: 30),
-    );
+  test(
+    'claim and publish settlement are fenced by the current lease',
+    () async {
+      final eventId = await createEvent();
+      final now = DateTime.now().toUtc().add(const Duration(seconds: 1));
+      final leases = await outboxStore.claimBatch(
+        limit: 10,
+        now: now,
+        leaseDuration: const Duration(seconds: 30),
+      );
 
-    final lease = leases.singleWhere((value) => value.event.eventId == eventId);
-    expect(lease.attempt, 1);
-    expect(lease.event.eventType, 'principal.provisioned');
-    expect(lease.event.aggregateKey['principalId'], isNotEmpty);
-    expect(
-      await outboxStore.markPublished(
-        eventId: eventId,
-        leaseToken: lease.leaseToken,
-        now: now.add(const Duration(seconds: 1)),
-      ),
-      isTrue,
-    );
-    expect(await deliveryStatus(eventId), 'published');
-  }, skip: integrationSkip);
+      final lease = leases.singleWhere(
+        (value) => value.event.eventId == eventId,
+      );
+      expect(lease.attempt, 1);
+      expect(lease.event.eventType, 'principal.provisioned');
+      expect(lease.event.aggregateKey['principalId'], isNotEmpty);
+      expect(
+        await outboxStore.markPublished(
+          eventId: eventId,
+          leaseToken: lease.leaseToken,
+          now: now.add(const Duration(seconds: 1)),
+        ),
+        isTrue,
+      );
+      expect(await deliveryStatus(eventId), 'published');
+    },
+    skip: integrationSkip,
+  );
 
   test('concurrent workers claim disjoint batches', () async {
     final eventIds = <String>{};
@@ -168,127 +173,139 @@ void main() {
     }
   }, skip: integrationSkip);
 
-  test('expired lease is reclaimed and stale token cannot acknowledge', () async {
-    final eventId = await createEvent();
-    final now = DateTime.now().toUtc().add(const Duration(seconds: 1));
-    final first = (await outboxStore.claimBatch(
-      limit: 10,
-      now: now,
-      leaseDuration: const Duration(seconds: 10),
-    )).singleWhere((lease) => lease.event.eventId == eventId);
-    final reclaimedAt = now.add(const Duration(seconds: 11));
-    final second = (await outboxStore.claimBatch(
-      limit: 10,
-      now: reclaimedAt,
-      leaseDuration: const Duration(seconds: 10),
-    )).singleWhere((lease) => lease.event.eventId == eventId);
-
-    expect(second.attempt, 2);
-    expect(second.leaseToken, isNot(first.leaseToken));
-    expect(
-      await outboxStore.markPublished(
-        eventId: eventId,
-        leaseToken: first.leaseToken,
+  test(
+    'expired lease is reclaimed and stale token cannot acknowledge',
+    () async {
+      final eventId = await createEvent();
+      final now = DateTime.now().toUtc().add(const Duration(seconds: 1));
+      final first = (await outboxStore.claimBatch(
+        limit: 10,
+        now: now,
+        leaseDuration: const Duration(seconds: 10),
+      )).singleWhere((lease) => lease.event.eventId == eventId);
+      final reclaimedAt = now.add(const Duration(seconds: 11));
+      final second = (await outboxStore.claimBatch(
+        limit: 10,
         now: reclaimedAt,
-      ),
-      isFalse,
-    );
-    expect(
-      await outboxStore.markPublished(
-        eventId: eventId,
-        leaseToken: second.leaseToken,
-        now: reclaimedAt.add(const Duration(seconds: 1)),
-      ),
-      isTrue,
-    );
-    expect(await deliveryStatus(eventId), 'published');
-  }, skip: integrationSkip);
+        leaseDuration: const Duration(seconds: 10),
+      )).singleWhere((lease) => lease.event.eventId == eventId);
 
-  test('retry delay gates reclaim and dead-letter settlement is terminal',
-      () async {
-    final eventId = await createEvent();
-    final now = DateTime.now().toUtc().add(const Duration(seconds: 1));
-    final first = (await outboxStore.claimBatch(
-      limit: 10,
-      now: now,
-      leaseDuration: const Duration(seconds: 30),
-    )).singleWhere((lease) => lease.event.eventId == eventId);
-    final availableAt = now.add(const Duration(minutes: 1));
+      expect(second.attempt, 2);
+      expect(second.leaseToken, isNot(first.leaseToken));
+      expect(
+        await outboxStore.markPublished(
+          eventId: eventId,
+          leaseToken: first.leaseToken,
+          now: reclaimedAt,
+        ),
+        isFalse,
+      );
+      expect(
+        await outboxStore.markPublished(
+          eventId: eventId,
+          leaseToken: second.leaseToken,
+          now: reclaimedAt.add(const Duration(seconds: 1)),
+        ),
+        isTrue,
+      );
+      expect(await deliveryStatus(eventId), 'published');
+    },
+    skip: integrationSkip,
+  );
 
-    expect(
-      await outboxStore.scheduleRetry(
-        eventId: eventId,
-        leaseToken: first.leaseToken,
-        now: now.add(const Duration(seconds: 1)),
-        availableAt: availableAt,
-        errorCode: 'broker_unavailable',
-      ),
-      isTrue,
-    );
-    expect(await deliveryStatus(eventId), 'pending');
-    expect(
-      await outboxStore.claimBatch(
+  test(
+    'retry delay gates reclaim and dead-letter settlement is terminal',
+    () async {
+      final eventId = await createEvent();
+      final now = DateTime.now().toUtc().add(const Duration(seconds: 1));
+      final first = (await outboxStore.claimBatch(
         limit: 10,
-        now: availableAt.subtract(const Duration(seconds: 1)),
+        now: now,
         leaseDuration: const Duration(seconds: 30),
-      ),
-      isEmpty,
-    );
+      )).singleWhere((lease) => lease.event.eventId == eventId);
+      final availableAt = now.add(const Duration(minutes: 1));
 
-    final second = (await outboxStore.claimBatch(
-      limit: 10,
-      now: availableAt,
-      leaseDuration: const Duration(seconds: 30),
-    )).singleWhere((lease) => lease.event.eventId == eventId);
-    expect(second.attempt, 2);
-    expect(
-      await outboxStore.markDeadLetter(
-        eventId: eventId,
-        leaseToken: second.leaseToken,
-        now: availableAt.add(const Duration(seconds: 1)),
-        errorCode: 'destination_rejected',
-      ),
-      isTrue,
-    );
-    expect(await deliveryStatus(eventId), 'dead_letter');
-    expect(
-      await outboxStore.claimBatch(
+      expect(
+        await outboxStore.scheduleRetry(
+          eventId: eventId,
+          leaseToken: first.leaseToken,
+          now: now.add(const Duration(seconds: 1)),
+          availableAt: availableAt,
+          errorCode: 'broker_unavailable',
+        ),
+        isTrue,
+      );
+      expect(await deliveryStatus(eventId), 'pending');
+      expect(
+        await outboxStore.claimBatch(
+          limit: 10,
+          now: availableAt.subtract(const Duration(seconds: 1)),
+          leaseDuration: const Duration(seconds: 30),
+        ),
+        isEmpty,
+      );
+
+      final second = (await outboxStore.claimBatch(
         limit: 10,
-        now: availableAt.add(const Duration(days: 1)),
+        now: availableAt,
         leaseDuration: const Duration(seconds: 30),
-      ),
-      isEmpty,
-    );
-  }, skip: integrationSkip);
+      )).singleWhere((lease) => lease.event.eventId == eventId);
+      expect(second.attempt, 2);
+      expect(
+        await outboxStore.markDeadLetter(
+          eventId: eventId,
+          leaseToken: second.leaseToken,
+          now: availableAt.add(const Duration(seconds: 1)),
+          errorCode: 'destination_rejected',
+        ),
+        isTrue,
+      );
+      expect(await deliveryStatus(eventId), 'dead_letter');
+      expect(
+        await outboxStore.claimBatch(
+          limit: 10,
+          now: availableAt.add(const Duration(days: 1)),
+          leaseDuration: const Duration(seconds: 30),
+        ),
+        isEmpty,
+      );
+    },
+    skip: integrationSkip,
+  );
 
-  test('event facts reject updates while delivery state remains mutable',
-      () async {
-    final eventId = await createEvent();
-    await expectLater(
-      pool.execute(
-        Sql.named('''
+  test(
+    'event facts reject updates while delivery state remains mutable',
+    () async {
+      final eventId = await createEvent();
+      await expectLater(
+        pool.execute(
+          Sql.named('''
           UPDATE tarsius_gateway_audit_outbox
           SET payload = '{}'::jsonb
           WHERE event_id = CAST(@eventId AS uuid)
         '''),
-        parameters: {'eventId': eventId},
-      ),
-      throwsA(isA<PgException>()),
-    );
-    final leases = await outboxStore.claimBatch(
-      limit: 10,
-      now: DateTime.now().toUtc().add(const Duration(seconds: 1)),
-      leaseDuration: const Duration(seconds: 30),
-    );
-    final lease = leases.singleWhere((value) => value.event.eventId == eventId);
-    expect(
-      await outboxStore.markPublished(
-        eventId: eventId,
-        leaseToken: lease.leaseToken,
-        now: DateTime.now().toUtc().add(const Duration(seconds: 2)),
-      ),
-      isTrue,
-    );
-    expect(await deliveryStatus(eventId), 'published');
-  }, skip: integrationSkip);
+          parameters: {'eventId': eventId},
+        ),
+        throwsA(isA<PgException>()),
+      );
+      final leases = await outboxStore.claimBatch(
+        limit: 10,
+        now: DateTime.now().toUtc().add(const Duration(seconds: 1)),
+        leaseDuration: const Duration(seconds: 30),
+      );
+      final lease = leases.singleWhere(
+        (value) => value.event.eventId == eventId,
+      );
+      expect(
+        await outboxStore.markPublished(
+          eventId: eventId,
+          leaseToken: lease.leaseToken,
+          now: DateTime.now().toUtc().add(const Duration(seconds: 2)),
+        ),
+        isTrue,
+      );
+      expect(await deliveryStatus(eventId), 'published');
+    },
+    skip: integrationSkip,
+  );
 }
