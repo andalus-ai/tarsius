@@ -66,9 +66,10 @@ mixin _DirectoryStoreMixin on _PostgresGatewayStoreBase
     final row = rows.single.toColumnMap();
     final assignmentJson = _jsonValue(row['assignments']);
     final assignments = (assignmentJson as List<dynamic>)
-        .map((value) => RoleAssignment.fromJson(
-              Map<String, dynamic>.from(value as Map),
-            ))
+        .map(
+          (value) =>
+              RoleAssignment.fromJson(Map<String, dynamic>.from(value as Map)),
+        )
         .toList(growable: false);
     final principal = Principal(
       id: row['principal_id'] as String,

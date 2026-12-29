@@ -48,10 +48,7 @@ void main() {
     expect(
       await store.putResource(
         GatewayResourceRecord(
-          key: GatewayResourceKey(
-            organizationId: org,
-            applicationId: app,
-          ),
+          key: GatewayResourceKey(organizationId: org, applicationId: app),
           kind: GatewayResourceKind.application,
           status: GatewayResourceStatus.active,
           revision: 1,
@@ -80,47 +77,50 @@ void main() {
     return key;
   }
 
-  test('directory resolution is current and identity uniqueness is enforced',
-      () async {
-    final principalId = unique('principal');
-    await store.provisionPrincipal(
-      Principal(
-        id: principalId,
-        displayName: 'Integration principal',
-        assignments: const [],
-      ),
-      actorId: 'integration-admin',
-    );
-    const issuer = 'https://issuer.integration.example';
-    final subject = unique('subject');
+  test(
+    'directory resolution is current and identity uniqueness is enforced',
+    () async {
+      final principalId = unique('principal');
+      await store.provisionPrincipal(
+        Principal(
+          id: principalId,
+          displayName: 'Integration principal',
+          assignments: const [],
+        ),
+        actorId: 'integration-admin',
+      );
+      const issuer = 'https://issuer.integration.example';
+      final subject = unique('subject');
 
-    await store.linkIdentity(
-      issuer: issuer,
-      subject: subject,
-      principalId: principalId,
-      actorId: 'integration-admin',
-      at: DateTime.now().toUtc(),
-    );
-
-    final record = await store.findByExternalIdentity(
-      issuer: issuer,
-      subject: subject,
-    );
-    expect(record?.principal.id, principalId);
-    expect(record?.status, DirectoryPrincipalStatus.active);
-    expect(record?.revision, 2);
-
-    await expectLater(
-      store.linkIdentity(
+      await store.linkIdentity(
         issuer: issuer,
         subject: subject,
         principalId: principalId,
         actorId: 'integration-admin',
         at: DateTime.now().toUtc(),
-      ),
-      throwsA(isA<PgException>()),
-    );
-  }, skip: integrationSkip);
+      );
+
+      final record = await store.findByExternalIdentity(
+        issuer: issuer,
+        subject: subject,
+      );
+      expect(record?.principal.id, principalId);
+      expect(record?.status, DirectoryPrincipalStatus.active);
+      expect(record?.revision, 2);
+
+      await expectLater(
+        store.linkIdentity(
+          issuer: issuer,
+          subject: subject,
+          principalId: principalId,
+          actorId: 'integration-admin',
+          at: DateTime.now().toUtc(),
+        ),
+        throwsA(isA<PgException>()),
+      );
+    },
+    skip: integrationSkip,
+  );
 
   test('identity keys preserve exact issuer and subject values', () async {
     final firstId = unique('principal');
@@ -177,129 +177,142 @@ void main() {
     );
   }, skip: integrationSkip);
 
-  test('assignment replacement rolls back revision and grants on FK failure',
-      () async {
-    final key = await createEnvironment();
-    final principalId = unique('principal');
-    await store.provisionPrincipal(
-      Principal(
-        id: principalId,
-        displayName: 'Rollback principal',
-        assignments: [
-          RoleAssignment(
-            roleId: 'viewer',
-            organizationId: key.organizationId,
-          ),
-        ],
-      ),
-      actorId: 'integration-admin',
-    );
-    await store.linkIdentity(
-      issuer: 'https://issuer.rollback.example',
-      subject: unique('subject'),
-      principalId: principalId,
-      actorId: 'integration-admin',
-      at: DateTime.now().toUtc(),
-    );
-
-    final outboxBefore = await pool.execute(
-      Sql.named('SELECT count(*) FROM tarsius_gateway_audit_outbox'),
-    );
-    await expectLater(
-      store.replaceAssignments(
+  test(
+    'assignment replacement rolls back revision and grants on FK failure',
+    () async {
+      final key = await createEnvironment();
+      final principalId = unique('principal');
+      await store.provisionPrincipal(
+        Principal(
+          id: principalId,
+          displayName: 'Rollback principal',
+          assignments: [
+            RoleAssignment(
+              roleId: 'viewer',
+              organizationId: key.organizationId,
+            ),
+          ],
+        ),
+        actorId: 'integration-admin',
+      );
+      await store.linkIdentity(
+        issuer: 'https://issuer.rollback.example',
+        subject: unique('subject'),
         principalId: principalId,
-        assignments: const [
-          RoleAssignment(roleId: 'viewer', organizationId: 'missing-org'),
-        ],
         actorId: 'integration-admin',
         at: DateTime.now().toUtc(),
-      ),
-      throwsA(isA<PgException>()),
-    );
+      );
 
-    final record = await store.findByExternalIdentity(
-      issuer: 'https://issuer.rollback.example',
-      subject: (await pool.execute(
-        Sql.named(
-          'SELECT subject FROM tarsius_gateway_identity_links '
-          'WHERE principal_id = @id',
+      final outboxBefore = await pool.execute(
+        Sql.named('SELECT count(*) FROM tarsius_gateway_audit_outbox'),
+      );
+      await expectLater(
+        store.replaceAssignments(
+          principalId: principalId,
+          assignments: const [
+            RoleAssignment(roleId: 'viewer', organizationId: 'missing-org'),
+          ],
+          actorId: 'integration-admin',
+          at: DateTime.now().toUtc(),
         ),
-        parameters: {'id': principalId},
-      )).single[0] as String,
-    );
-    expect(record?.revision, 2);
-    expect(record?.principal.assignments.single.organizationId,
-        key.organizationId);
-    final outboxAfter = await pool.execute(
-      Sql.named('SELECT count(*) FROM tarsius_gateway_audit_outbox'),
-    );
-    expect(outboxAfter.single[0], outboxBefore.single[0]);
-  }, skip: integrationSkip);
+        throwsA(isA<PgException>()),
+      );
 
-  test('resource revision compare-and-set permits exactly one writer',
-      () async {
-    final key = await createEnvironment();
-    final current = await store.findResource(key);
-    final writes = await Future.wait([
-      store.setResourceStatus(
-        key,
-        GatewayResourceStatus.disabled,
-        expectedRevision: current!.revision,
-        actorId: 'writer-a',
-      ),
-      store.setResourceStatus(
-        key,
-        GatewayResourceStatus.deleted,
-        expectedRevision: current.revision,
-        actorId: 'writer-b',
-      ),
-    ]);
-    expect(writes.where((value) => value).length, 1);
-    expect(writes.where((value) => !value).length, 1);
-    final after = await store.findResource(key);
-    expect(after!.revision, 2);
-  }, skip: integrationSkip);
+      final record = await store.findByExternalIdentity(
+        issuer: 'https://issuer.rollback.example',
+        subject:
+            (await pool.execute(
+                  Sql.named(
+                    'SELECT subject FROM tarsius_gateway_identity_links '
+                    'WHERE principal_id = @id',
+                  ),
+                  parameters: {'id': principalId},
+                )).single[0]
+                as String,
+      );
+      expect(record?.revision, 2);
+      expect(
+        record?.principal.assignments.single.organizationId,
+        key.organizationId,
+      );
+      final outboxAfter = await pool.execute(
+        Sql.named('SELECT count(*) FROM tarsius_gateway_audit_outbox'),
+      );
+      expect(outboxAfter.single[0], outboxBefore.single[0]);
+    },
+    skip: integrationSkip,
+  );
 
-  test('authorization snapshot returns exact provider binding and ancestors',
-      () async {
-    final key = await createEnvironment();
-    final binding = GatewayProviderBinding(
-      resource: key,
-      providerId: unique('provider'),
-      enabled: true,
-      revision: 1,
-    );
-    expect(
-      await store.putProviderBinding(
-        binding,
-        expectedRevision: null,
-        actorId: 'integration-admin',
-      ),
-      isTrue,
-    );
-    expect(
-      await store.putProviderBinding(
-        GatewayProviderBinding(
-          resource: key,
-          providerId: binding.providerId,
-          enabled: false,
-          revision: 8,
+  test(
+    'resource revision compare-and-set permits exactly one writer',
+    () async {
+      final key = await createEnvironment();
+      final current = await store.findResource(key);
+      final writes = await Future.wait([
+        store.setResourceStatus(
+          key,
+          GatewayResourceStatus.disabled,
+          expectedRevision: current!.revision,
+          actorId: 'writer-a',
         ),
-        expectedRevision: 7,
-        actorId: 'stale-writer',
-      ),
-      isFalse,
-    );
-    final snapshot = await store.loadAuthorizationSnapshot(
-      key,
-      providerId: binding.providerId,
-    );
-    expect(snapshot.organization?.status, GatewayResourceStatus.active);
-    expect(snapshot.application?.status, GatewayResourceStatus.active);
-    expect(snapshot.environment?.key, key);
-    expect(snapshot.providerBinding?.providerId, binding.providerId);
-    expect(snapshot.providerBinding?.enabled, isTrue);
-  }, skip: integrationSkip);
+        store.setResourceStatus(
+          key,
+          GatewayResourceStatus.deleted,
+          expectedRevision: current.revision,
+          actorId: 'writer-b',
+        ),
+      ]);
+      expect(writes.where((value) => value).length, 1);
+      expect(writes.where((value) => !value).length, 1);
+      final after = await store.findResource(key);
+      expect(after!.revision, 2);
+    },
+    skip: integrationSkip,
+  );
+
+  test(
+    'authorization snapshot returns exact provider binding and ancestors',
+    () async {
+      final key = await createEnvironment();
+      final binding = GatewayProviderBinding(
+        resource: key,
+        providerId: unique('provider'),
+        enabled: true,
+        revision: 1,
+      );
+      expect(
+        await store.putProviderBinding(
+          binding,
+          expectedRevision: null,
+          actorId: 'integration-admin',
+        ),
+        isTrue,
+      );
+      expect(
+        await store.putProviderBinding(
+          GatewayProviderBinding(
+            resource: key,
+            providerId: binding.providerId,
+            enabled: false,
+            revision: 8,
+          ),
+          expectedRevision: 7,
+          actorId: 'stale-writer',
+        ),
+        isFalse,
+      );
+      final snapshot = await store.loadAuthorizationSnapshot(
+        key,
+        providerId: binding.providerId,
+      );
+      expect(snapshot.organization?.status, GatewayResourceStatus.active);
+      expect(snapshot.application?.status, GatewayResourceStatus.active);
+      expect(snapshot.environment?.key, key);
+      expect(snapshot.providerBinding?.providerId, binding.providerId);
+      expect(snapshot.providerBinding?.enabled, isTrue);
+    },
+    skip: integrationSkip,
+  );
 
   test('concurrent duplicate resource creates have one winner', () async {
     final key = GatewayResourceKey(organizationId: unique('duplicate-org'));
@@ -319,8 +332,7 @@ void main() {
 
   test('child resource cannot be created beneath a disabled parent', () async {
     final organizationId = unique('disabled-org');
-    final organizationKey =
-        GatewayResourceKey(organizationId: organizationId);
+    final organizationKey = GatewayResourceKey(organizationId: organizationId);
     await store.putResource(
       GatewayResourceRecord(
         key: organizationKey,
@@ -356,23 +368,26 @@ void main() {
     );
   }, skip: integrationSkip);
 
-  test('failed conditional writes do not append successful outbox events',
-      () async {
-    final key = await createEnvironment();
-    final before = await pool.execute(
-      Sql.named('SELECT count(*) FROM tarsius_gateway_audit_outbox'),
-    );
-    final resource = await store.findResource(key);
-    final changed = await store.setResourceStatus(
-      key,
-      GatewayResourceStatus.disabled,
-      expectedRevision: resource!.revision + 99,
-      actorId: 'stale-writer',
-    );
-    final after = await pool.execute(
-      Sql.named('SELECT count(*) FROM tarsius_gateway_audit_outbox'),
-    );
-    expect(changed, isFalse);
-    expect(after.single[0], before.single[0]);
-  }, skip: integrationSkip);
+  test(
+    'failed conditional writes do not append successful outbox events',
+    () async {
+      final key = await createEnvironment();
+      final before = await pool.execute(
+        Sql.named('SELECT count(*) FROM tarsius_gateway_audit_outbox'),
+      );
+      final resource = await store.findResource(key);
+      final changed = await store.setResourceStatus(
+        key,
+        GatewayResourceStatus.disabled,
+        expectedRevision: resource!.revision + 99,
+        actorId: 'stale-writer',
+      );
+      final after = await pool.execute(
+        Sql.named('SELECT count(*) FROM tarsius_gateway_audit_outbox'),
+      );
+      expect(changed, isFalse);
+      expect(after.single[0], before.single[0]);
+    },
+    skip: integrationSkip,
+  );
 }
