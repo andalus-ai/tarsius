@@ -86,7 +86,13 @@ abstract interface class GatewayOutboxStore {
 
 /// Transport adapter. Consumers should deduplicate using [GatewayOutboxEvent.eventId].
 abstract interface class GatewayOutboxPublisher {
-  Future<void> publish(GatewayOutboxEvent event);
+  /// Publish before [deadline] and cancel transport work when it expires.
+  /// The dispatcher also applies a local timeout as a final guard, but Dart
+  /// Future.timeout cannot cancel an underlying network operation.
+  Future<void> publish(
+    GatewayOutboxEvent event, {
+    required DateTime deadline,
+  });
 }
 
 /// A safe, bounded failure classification supplied by a publisher.
