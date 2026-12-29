@@ -189,6 +189,28 @@ void main() {
       );
     });
 
+
+    test('unavailable provider validator is a warning, not a blocker', () async {
+      final preset = DashboardPresetCatalog.byId('service-health')!;
+      final provider = _PresetValidationProvider(
+        QueryValidationStatus.unavailable,
+      );
+      final result = await DashboardPresetValidator.validateQueries(
+        preset,
+        providers: [provider.config],
+        registry: ProviderRegistry([provider]),
+      );
+
+      expect(result.isCompatible, isTrue);
+      expect(result.warningCount, preset.dashboard.panels.length);
+      expect(
+        result.issues.every(
+          (issue) => issue.code == 'query-validation-unavailable',
+        ),
+        isTrue,
+      );
+    });
+
     test('remote query client keeps server-side validation unverified', () async {
       final preset = DashboardPresetCatalog.byId('service-health')!;
       final result = await DashboardPresetValidator.validateQueries(
@@ -228,8 +250,13 @@ class _PresetValidationProvider extends SimulatedProvider
     QueryValidationRequest request,
   ) async {
     validatedExpressions.add(request.expression);
-    return status == QueryValidationStatus.invalid
-          ? QueryValidationResult.invalid(['Invalid test expression.'])
-        : QueryValidationResult.valid();
+    return switch (status) {
+      QueryValidationStatus.valid => QueryValidationResult.valid(),
+      QueryValidationStatus.invalid =>
+        QueryValidationResult.invalid(['Invalid test expression.']),
+      QueryValidationStatus.unsupported => QueryValidationResult.unsupported(),
+      QueryValidationStatus.unavailable =>
+        QueryValidationResult.unavailable(),
+    };
   }
 }
