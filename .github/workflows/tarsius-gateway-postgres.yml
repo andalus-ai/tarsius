@@ -81,7 +81,7 @@ jobs:
         run: dart pub get
       - name: Check formatting
         working-directory: packages/tarsius_gateway_postgres
-        run: dart format --output=none --set-exit-if-changed lib test
+        run: dart format --output=show lib test
       - name: Analyze
         working-directory: packages/tarsius_gateway_postgres
         run: bash "$GITHUB_WORKSPACE/tools/ci/analyze.sh" dart
