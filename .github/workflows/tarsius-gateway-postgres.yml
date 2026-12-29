@@ -8,6 +8,7 @@ on:
   pull_request:
     paths:
       - 'packages/tarsius_gateway_postgres/**'
+      - 'packages/tarsius_gateway_outbox/**'
       - 'packages/tarsius_gateway_directory/**'
       - 'packages/tarsius_gateway_registry/**'
       - 'packages/tarsius_gateway/**'
