@@ -75,7 +75,7 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/tools/ci/analyze.sh" dart
       - name: Test outbox dispatcher
         working-directory: packages/tarsius_gateway_outbox
-        run: bash "$GITHUB_WORKSPACE/tools/ci/test.sh" dart
+        run: bash "$GITHUB_WORKSPACE/tools/ci/test.sh" dart --concurrency=1
       - name: Resolve dependencies
         working-directory: packages/tarsius_gateway_postgres
         run: dart pub get
