@@ -132,7 +132,11 @@ class GatewayOutboxDispatcher {
     var deadLettered = 0;
     var leaseLost = 0;
 
-    for (var offset = 0; offset < leases.length; offset += _options.parallelism) {
+    for (
+      var offset = 0;
+      offset < leases.length;
+      offset += _options.parallelism
+    ) {
       final wave = leases.skip(offset).take(_options.parallelism);
       final outcomes = await Future.wait(wave.map(_dispatchLease));
       for (final outcome in outcomes) {
