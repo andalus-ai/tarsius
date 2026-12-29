@@ -104,6 +104,22 @@ void main() {
     );
   });
 
+
+  test('empty trace service filter remains valid for provider validation', () async {
+    final provider = _ValidatingSimulatedProvider();
+    final registry = ProviderRegistry([provider]);
+    final result = await registry.validateQuery(
+      'validating',
+      const QueryValidationRequest(
+        kind: SignalKind.traces,
+        expression: '',
+      ),
+    );
+
+    expect(result.status, QueryValidationStatus.valid);
+    expect(provider.validationCalls, 1);
+  });
+
   test('registry reports unsupported when provider has no validator', () async {
     final provider = SimulatedProvider(
       const ProviderConfig(

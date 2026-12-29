@@ -53,11 +53,29 @@ and upgrade in the console template browser; warnings do not. A host-supplied
 the console reports remote signal compatibility as unverified rather than
 pretending local provider configuration describes the remote server.
 
-This is a capability and panel-contract check, **not** a backend query-language
-parser. PromQL, LogQL, and other backend-specific expressions must still be
-validated by the corresponding provider or server. Provider support also does
-not guarantee that a particular metric or log stream exists in the selected
-tenant.
+For local providers, use the asynchronous
+`DashboardPresetValidator.validateQueries` entry point and pass the
+`ProviderRegistry` alongside the configured provider values. It first runs
+the capability checks above, then delegates each telemetry expression to the
+selected provider's optional `QueryValidationProvider` contract. An explicit
+provider rejection is an error and blocks installation or upgrade. A provider
+that does not implement validation returns an `unsupported` warning; a
+temporary validator failure returns an `unavailable` warning. Neither is
+silently treated as a valid expression.
+
+The console template browser waits for this validation before enabling install
+or upgrade. Existing installed dashboards can still be opened while validation
+is pending or unavailable. Operational event queries are validated through
+the event-store capability check, not a telemetry query validator. Empty trace
+service filters remain valid and mean "all services".
+
+A host-supplied `MonitoringQueryClient` currently exposes no server-side
+validation contract. In that case remote compatibility remains unverified and
+is shown as a warning. This is still **not** a universal backend-language
+parser: built-in Prometheus, Loki, and Tempo adapters currently report
+validation as unsupported rather than claiming incomplete PromQL, LogQL, or
+TraceQL parsing. Provider support also does not guarantee that a particular
+metric or log stream exists in the selected tenant.
 
 ### Versioned upgrades and customization safety
 
