@@ -139,12 +139,16 @@ class GatewayOutboxDispatcher {
         switch (outcome) {
           case _LeaseOutcome.published:
             published++;
+            break;
           case _LeaseOutcome.retryScheduled:
             retryScheduled++;
+            break;
           case _LeaseOutcome.deadLettered:
             deadLettered++;
+            break;
           case _LeaseOutcome.leaseLost:
             leaseLost++;
+            break;
         }
       }
     }
