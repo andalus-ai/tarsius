@@ -1,3 +1,4 @@
+
 part of tarsius_gateway_postgres;
 
 mixin _ResourceStoreMixin on _PostgresGatewayStoreBase
@@ -53,10 +54,7 @@ mixin _ResourceStoreMixin on _PostgresGatewayStoreBase
           ),
           parameters: key.isApplication
               ? {'org': key.organizationId}
-              : {
-                  'org': key.organizationId,
-                  'app': key.applicationId,
-                },
+              : {'org': key.organizationId, 'app': key.applicationId},
         );
         if (parent.isEmpty || parent.single[0] != 'active') {
           throw StateError('parent_resource_not_active');
@@ -275,7 +273,7 @@ mixin _ResourceStoreMixin on _PostgresGatewayStoreBase
             AND environment_id = @env
           FOR UPDATE
         '''),
-        parameters: _bindingParameters(binding),
+        parameters: _keyParameters(key),
       );
       if (environment.isEmpty || environment.single[0] != 'active') {
         throw StateError('environment_not_active');
