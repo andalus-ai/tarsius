@@ -18,9 +18,11 @@ Future<void> showDashboardPresetDialog(BuildContext context, WidgetRef ref) {
               for (final preset in DashboardPresetCatalog.all)
                 Builder(
                   builder: (tileContext) {
-                    final validation = DashboardPresetValidator.validate(
+                    final validationFuture =
+                        DashboardPresetValidator.validateQueries(
                       preset,
                       providers: ref.read(providerConfigsProvider),
+                      registry: ref.read(providerRegistryProvider),
                       remoteQueryClientAvailable:
                           ref.read(monitoringQueryClientProvider) != null,
                     );
@@ -33,112 +35,168 @@ Future<void> showDashboardPresetDialog(BuildContext context, WidgetRef ref) {
                               dashboard.presetVersion != null &&
                               dashboard.presetVersion! < preset.version,
                         );
-                    return ExpansionTile(
-                      key: ValueKey(preset.id),
-                      title: Text(preset.title),
-                      subtitle: Text(
-                        !validation.isCompatible
-                            ? '${preset.description} · Needs provider setup'
-                            : validation.warningCount > 0
-                                ? '${preset.description} · Compatibility unverified'
-                                : preset.description,
-                      ),
-                      children: [
-                        for (final panel in preset.dashboard.panels)
-                          ListTile(
-                            dense: true,
-                            leading: const Icon(
-                              Icons.dashboard_customize_outlined,
-                              size: 18,
-                            ),
-                            title: Text(panel.title),
-                            subtitle: Text(panel.type.name),
+                    return FutureBuilder<DashboardPresetValidationResult>(
+                      future: validationFuture,
+                      builder: (context, snapshot) {
+                        final validation = snapshot.data;
+                        final loading = snapshot.connectionState !=
+                            ConnectionState.done;
+                        final compatible = validation?.isCompatible ?? false;
+                        return ExpansionTile(
+                          key: ValueKey(preset.id),
+                          title: Text(preset.title),
+                          subtitle: Text(
+                            loading
+                                ? '${preset.description} · Checking providers…'
+                                : !compatible
+                                    ? '${preset.description} · Needs provider setup'
+                                    : validation!.warningCount > 0
+                                        ? '${preset.description} · Some queries unverified'
+                                        : preset.description,
                           ),
-                        if (validation.issues.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  validation.isCompatible
-                                      ? 'Compatibility notes'
-                                      : 'Cannot install yet',
+                          children: [
+                            for (final panel in preset.dashboard.panels)
+                              ListTile(
+                                dense: true,
+                                leading: const Icon(
+                                  Icons.dashboard_customize_outlined,
+                                  size: 18,
+                                ),
+                                title: Text(panel.title),
+                                subtitle: Text(panel.type.name),
+                              ),
+                            if (loading)
+                              const Padding(
+                                padding: EdgeInsets.all(16),
+                                child: Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
+                                    SizedBox(width: 12),
+                                    Text('Validating provider queries…'),
+                                  ],
+                                ),
+                              ),
+                            if (snapshot.hasError)
+                              Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                                child: Text(
+                                  'Validation could not be completed: ${snapshot.error}',
                                   style: Theme.of(tileContext)
                                       .textTheme
-                                      .titleSmall,
+                                      .bodySmall,
                                 ),
-                                for (final issue in validation.issues)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 4),
-                                    child: Text(
-                                      '• ${issue.panelTitle}: ${issue.message}',
+                              ),
+                            if (validation != null &&
+                                validation.issues.isNotEmpty)
+                              Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      compatible
+                                          ? 'Compatibility notes'
+                                          : 'Cannot install yet',
                                       style: Theme.of(tileContext)
                                           .textTheme
-                                          .bodySmall,
+                                          .titleSmall,
                                     ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              if (canUpgrade)
-                                TextButton.icon(
-                                  icon: const Icon(Icons.upgrade),
-                                  label: const Text('Upgrade'),
-                                  onPressed: validation.isCompatible
-                                      ? () {
-                                          final result = ref
-                                              .read(userDashboardsProvider
-                                                  .notifier)
-                                              .upgradePreset(preset.id);
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                              content: Text(result.upgraded
-                                                  ? 'Preset upgraded: ${result.updatedPanels} updated, ${result.addedPanels} added, ${result.preservedPanels} customized panels preserved.'
-                                                  : result.message),
-                                            ),
-                                          );
-                                        }
-                                      : null,
+                                    for (final issue in validation.issues)
+                                      Padding(
+                                        padding:
+                                            const EdgeInsets.only(top: 4),
+                                        child: Text(
+                                          '• ${issue.panelTitle}: ${issue.message}',
+                                          style: Theme.of(tileContext)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
+                                      ),
+                                  ],
                                 ),
-                              TextButton(
-                                onPressed: () =>
-                                    Navigator.pop(dialogContext),
-                                child: const Text('Close'),
                               ),
-                              const SizedBox(width: 8),
-                              FilledButton.icon(
-                                icon: Icon(installed
-                                    ? Icons.open_in_new
-                                    : Icons.add),
-                                label: Text(installed
-                                    ? 'Open installed'
-                                    : validation.isCompatible
-                                        ? 'Install copy'
-                                        : 'Unavailable'),
-                                onPressed: installed || validation.isCompatible
-                                    ? () {
-                                        final dashboard = ref
-                                            .read(userDashboardsProvider
-                                                .notifier)
-                                            .installPreset(preset.id);
-                                        ref
-                                            .read(selectedDashboardIdProvider
-                                                .notifier)
-                                            .select(dashboard.id);
-                                        Navigator.pop(dialogContext);
-                                      },
+                            Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  if (canUpgrade)
+                                    TextButton.icon(
+                                      icon: const Icon(Icons.upgrade),
+                                      label: const Text('Upgrade'),
+                                      onPressed: !loading &&
+                                              !snapshot.hasError &&
+                                              compatible
+                                          ? () {
+                                              final result = ref
+                                                  .read(userDashboardsProvider
+                                                      .notifier)
+                                                  .upgradePreset(preset.id);
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    result.upgraded
+                                                        ? 'Preset upgraded: ${result.updatedPanels} updated, ${result.addedPanels} added, ${result.preservedPanels} customized panels preserved.'
+                                                        : result.message,
+                                                  ),
+                                                ),
+                                              );
+                                            }
+                                          : null,
+                                    ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.pop(dialogContext),
+                                    child: const Text('Close'),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  FilledButton.icon(
+                                    icon: Icon(installed
+                                        ? Icons.open_in_new
+                                        : Icons.add),
+                                    label: Text(
+                                      installed
+                                          ? 'Open installed'
+                                          : loading
+                                              ? 'Checking…'
+                                              : compatible
+                                                  ? 'Install copy'
+                                                  : 'Unavailable',
+                                    ),
+                                    onPressed: installed ||
+                                            (!loading &&
+                                                !snapshot.hasError &&
+                                                compatible)
+                                        ? () {
+                                            final dashboard = ref
+                                                .read(userDashboardsProvider
+                                                    .notifier)
+                                                .installPreset(preset.id);
+                                            ref
+                                                .read(
+                                                    selectedDashboardIdProvider
+                                                        .notifier)
+                                                .select(dashboard.id);
+                                            Navigator.pop(dialogContext);
+                                          }
+                                        : null,
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        ),
-                      ],
+                            ),
+                          ],
+                        );
+                      },
                     );
                   },
                 ),
