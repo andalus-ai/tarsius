@@ -56,12 +56,24 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
-      - name: Apply schema migration
+      - name: Apply schema migrations
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
             -f packages/tarsius_gateway_postgres/migrations/001_gateway_control_plane.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \\
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
             -f packages/tarsius_gateway_postgres/migrations/002_gateway_outbox_delivery.sql
+      - name: Resolve outbox dependencies
+        working-directory: packages/tarsius_gateway_outbox
+        run: dart pub get
+      - name: Check outbox formatting
+        working-directory: packages/tarsius_gateway_outbox
+        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Analyze outbox
+        working-directory: packages/tarsius_gateway_outbox
+        run: bash "$GITHUB_WORKSPACE/tools/ci/analyze.sh" dart
+      - name: Test outbox dispatcher
+        working-directory: packages/tarsius_gateway_outbox
+        run: bash "$GITHUB_WORKSPACE/tools/ci/test.sh" dart
       - name: Resolve dependencies
         working-directory: packages/tarsius_gateway_postgres
         run: dart pub get
