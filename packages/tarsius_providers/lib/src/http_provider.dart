@@ -33,6 +33,19 @@ abstract class HttpTelemetryProvider implements TelemetryProvider {
           'Authorization': 'Bearer ${config.bearerToken}',
       };
 
+  /// Sends a bounded, non-executing provider validation request.
+  ///
+  /// The response is returned without normal query error mapping so adapters
+  /// can distinguish unsupported endpoints from invalid expressions. Callers
+  /// must never include response bodies or request URLs in diagnostics.
+  Future<http.Response> getValidationResponse(
+    String path,
+    Map<String, String> query,
+  ) =>
+      _client
+          .get(buildUri(path, query), headers: _headers)
+          .timeout(const Duration(seconds: 8));
+
   Future<String> getText(String path, [Map<String, String>? query]) =>
       _getText(path, query);
 
@@ -64,8 +77,6 @@ abstract class HttpTelemetryProvider implements TelemetryProvider {
     }
 
     final subscription = context.cancellation.listen((_) => requestAbort());
-    // A broadcast cancellation event may have fired just before this
-    // subscription was attached. Recheck the source of truth after listening.
     if (context.isCancelled || context.remaining == Duration.zero) {
       requestAbort();
     }
