@@ -113,29 +113,33 @@ void main() {
     expect(store.settlements, ['published:event-1:lease-1']);
   });
 
-  test('schedules a transient failure with capped exponential backoff', () async {
-    final store = _Store([_lease(attempt: 2)]);
-    final publisher = _Publisher(
-      (_) async => throw GatewayOutboxPublishException(code: 'broker_unavailable'),
-    );
-    final dispatcher = GatewayOutboxDispatcher(
-      store: store,
-      publisher: publisher,
-      options: const GatewayOutboxDispatcherOptions(
-        retryPolicy: GatewayOutboxRetryPolicy(
-          initialDelay: Duration(seconds: 3),
-          maxDelay: Duration(seconds: 10),
+  test(
+    'schedules a transient failure with capped exponential backoff',
+    () async {
+      final store = _Store([_lease(attempt: 2)]);
+      final publisher = _Publisher(
+        (_) async =>
+            throw GatewayOutboxPublishException(code: 'broker_unavailable'),
+      );
+      final dispatcher = GatewayOutboxDispatcher(
+        store: store,
+        publisher: publisher,
+        options: const GatewayOutboxDispatcherOptions(
+          retryPolicy: GatewayOutboxRetryPolicy(
+            initialDelay: Duration(seconds: 3),
+            maxDelay: Duration(seconds: 10),
+          ),
         ),
-      ),
-      clock: () => now,
-    );
+        clock: () => now,
+      );
 
-    final result = await dispatcher.dispatchOnce();
+      final result = await dispatcher.dispatchOnce();
 
-    expect(result.retryScheduled, 1);
-    expect(store.retryAt, now.add(const Duration(seconds: 6)));
-    expect(store.lastErrorCode, 'broker_unavailable');
-  });
+      expect(result.retryScheduled, 1);
+      expect(store.retryAt, now.add(const Duration(seconds: 6)));
+      expect(store.lastErrorCode, 'broker_unavailable');
+    },
+  );
 
   test('dead-letters a non-retryable publisher failure immediately', () async {
     final store = _Store([_lease()]);
