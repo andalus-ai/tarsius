@@ -129,7 +129,8 @@ class PostgresGatewayOutboxStore implements GatewayOutboxStore {
     _validateOutboxErrorCode(errorCode);
     final at = now.toUtc();
     final retryAt = availableAt.toUtc();
-    if (!retryAt.isAfter(at)) throw ArgumentError.value(availableAt, 'availableAt');
+    if (!retryAt.isAfter(at))
+      throw ArgumentError.value(availableAt, 'availableAt');
     final rows = await _pool.execute(
       Sql.named('''
         UPDATE tarsius_gateway_outbox_delivery
