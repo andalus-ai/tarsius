@@ -23,6 +23,10 @@ Future<void> showDashboardPresetDialog(BuildContext context, WidgetRef ref) {
                       preset,
                       providers: ref.read(providerConfigsProvider),
                       registry: ref.read(providerRegistryProvider),
+                      resolveExpression: (expression) => renderQuery(
+                        expression,
+                        ref.read(scopeProvider),
+                      ),
                       remoteQueryClientAvailable:
                           ref.read(monitoringQueryClientProvider) != null,
                     );
