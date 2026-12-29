@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 (cd packages/tarsius_alerting && dart pub get)
 (cd packages/tarsius_gateway_directory && dart pub get)
 (cd packages/tarsius_gateway_registry && dart pub get)
+(cd packages/tarsius_gateway_outbox && dart pub get)
 (cd packages/tarsius_gateway_postgres && dart pub get)
 
 cd apps/console
