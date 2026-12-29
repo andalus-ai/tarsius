@@ -3,7 +3,7 @@ library tarsius_gateway_postgres;
 import 'dart:convert';
 
 import 'package:postgres/postgres.dart';
-import 'package:tarsius_core/tarsius_core.dart';
+import 'package:tarsius_core/tarsius_core.dart' hide Session;
 import 'package:tarsius_gateway_directory/tarsius_gateway_directory.dart';
 import 'package:tarsius_gateway_registry/tarsius_gateway_registry.dart';
 
