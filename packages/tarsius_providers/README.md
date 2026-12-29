@@ -16,8 +16,10 @@ The core `QueryValidationProvider` capability is optional and is dispatched by
 the registry using the same explicit provider ID or primary-provider alias as
 query routing. Validation must not execute telemetry queries.
 
-- **Prometheus:** calls the non-executing `/api/v1/parse_query` endpoint. Servers
-  that do not expose it report `unsupported`; parser rejections report
+- **Prometheus:** calls the non-executing `/api/v1/parse_query` endpoint. The
+  Prometheus documentation marks this endpoint experimental and intended for
+  its own UI, so availability and response shape may vary by server version.
+  Servers that do not expose it report `unsupported`; parser rejections report
   `invalid`; authorization and transient failures report `unavailable`.
 - **Loki:** calls `/loki/api/v1/format_query` to parse and normalize LogQL without
   running a log query. Older servers without this endpoint report
