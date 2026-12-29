@@ -36,19 +36,24 @@ final dispatcher = GatewayOutboxDispatcher(
   store: outboxStore,
   publisher: publisher,
   options: const GatewayOutboxDispatcherOptions(
-    batchSize: 50,
-    leaseDuration: Duration(seconds: 45),
-    publishTimeout: Duration(seconds: 20),
+    batchSize: 25,
+    parallelism: 5,
+    leaseDuration: Duration(seconds: 90),
+    publishTimeout: Duration(seconds: 10),
+    leaseSafetyMargin: Duration(seconds: 15),
   ),
 );
 
 final result = await dispatcher.dispatchOnce();
 ```
 
-The lease must outlive the configured publish timeout with enough operational
-slack. The host owns polling cadence, process shutdown, transport credentials,
-metrics export, and operational alerting. A failed settlement is left for lease
-expiry and safe redelivery.
+The dispatcher publishes in bounded parallel waves. Configuration is rejected
+unless the lease covers the worst-case number of waves multiplied by the publish
+timeout, plus the configured safety margin. Publishers receive an absolute
+deadline and must cancel their underlying transport when it expires; the local
+future timeout is only a final guard. The host owns polling cadence, process
+shutdown, transport credentials, metrics export, and operational alerting. A
+failed settlement is left for lease expiry and safe redelivery.
 
 The optional `tarsius_gateway_postgres` package supplies a PostgreSQL
 `GatewayOutboxStore` with `FOR UPDATE SKIP LOCKED`, lease reclamation, fenced
