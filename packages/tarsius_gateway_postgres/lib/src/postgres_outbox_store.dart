@@ -207,6 +207,3 @@ void _validateOutboxErrorCode(String errorCode) {
     throw ArgumentError.value(errorCode, 'errorCode');
   }
 }
-library tarsius_gateway_postgres;
-
-export 'src/postgres_gateway_store.dart';
