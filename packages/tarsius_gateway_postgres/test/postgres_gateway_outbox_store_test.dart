@@ -16,6 +16,23 @@ void main() {
   late PostgresGatewayOutboxStore outboxStore;
   var uniqueCounter = 0;
 
+  setUp(() async {
+    if (databaseUrl == null || databaseUrl.isEmpty) return;
+    final now = DateTime.now().toUtc();
+    await pool.execute(
+      Sql.named('''
+        UPDATE tarsius_gateway_outbox_delivery
+        SET status = 'published',
+            published_at = @now,
+            lease_token = NULL,
+            lease_until = NULL,
+            updated_at = @now
+        WHERE status IN ('pending', 'leased')
+      '''),
+      parameters: {'now': now},
+    );
+  });
+
   setUpAll(() async {
     if (databaseUrl == null || databaseUrl.isEmpty) return;
     pool = Pool<void>.withUrl(databaseUrl);
@@ -78,11 +95,24 @@ void main() {
     expect(rows.single[1], isNull);
     expect(rows.single[2], isNull);
     expect(rows.single[3], isNull);
+    final lease = (await outboxStore.claimBatch(
+      limit: 10,
+      now: DateTime.now().toUtc().add(const Duration(seconds: 1)),
+      leaseDuration: const Duration(seconds: 30),
+    )).singleWhere((value) => value.event.eventId == eventId);
+    expect(
+      await outboxStore.markPublished(
+        eventId: eventId,
+        leaseToken: lease.leaseToken,
+        now: DateTime.now().toUtc().add(const Duration(seconds: 2)),
+      ),
+      isTrue,
+    );
   }, skip: integrationSkip);
 
   test('claim and publish settlement are fenced by the current lease', () async {
     final eventId = await createEvent();
-    final now = DateTime.utc(2026, 1, 1);
+    final now = DateTime.now().toUtc().add(const Duration(seconds: 1));
     final leases = await outboxStore.claimBatch(
       limit: 10,
       now: now,
@@ -109,7 +139,7 @@ void main() {
     for (var i = 0; i < 6; i++) {
       eventIds.add(await createEvent());
     }
-    final now = DateTime.utc(2026, 1, 2);
+    final now = DateTime.now().toUtc().add(const Duration(seconds: 1));
     final batches = await Future.wait([
       outboxStore.claimBatch(
         limit: 3,
@@ -126,11 +156,21 @@ void main() {
     final claimedIds = claimed.map((lease) => lease.event.eventId).toSet();
     expect(claimedIds.length, 6);
     expect(claimedIds, eventIds);
+    for (final lease in claimed) {
+      expect(
+        await outboxStore.markPublished(
+          eventId: lease.event.eventId,
+          leaseToken: lease.leaseToken,
+          now: now.add(const Duration(seconds: 1)),
+        ),
+        isTrue,
+      );
+    }
   }, skip: integrationSkip);
 
   test('expired lease is reclaimed and stale token cannot acknowledge', () async {
     final eventId = await createEvent();
-    final now = DateTime.utc(2026, 1, 3);
+    final now = DateTime.now().toUtc().add(const Duration(seconds: 1));
     final first = (await outboxStore.claimBatch(
       limit: 10,
       now: now,
@@ -167,7 +207,7 @@ void main() {
   test('retry delay gates reclaim and dead-letter settlement is terminal',
       () async {
     final eventId = await createEvent();
-    final now = DateTime.utc(2026, 1, 4);
+    final now = DateTime.now().toUtc().add(const Duration(seconds: 1));
     final first = (await outboxStore.claimBatch(
       limit: 10,
       now: now,
@@ -237,7 +277,7 @@ void main() {
     );
     final leases = await outboxStore.claimBatch(
       limit: 10,
-      now: DateTime.utc(2026, 1, 5),
+      now: DateTime.now().toUtc().add(const Duration(seconds: 1)),
       leaseDuration: const Duration(seconds: 30),
     );
     final lease = leases.singleWhere((value) => value.event.eventId == eventId);
@@ -245,7 +285,7 @@ void main() {
       await outboxStore.markPublished(
         eventId: eventId,
         leaseToken: lease.leaseToken,
-        now: DateTime.utc(2026, 1, 5, 0, 0, 1),
+        now: DateTime.now().toUtc().add(const Duration(seconds: 2)),
       ),
       isTrue,
     );
