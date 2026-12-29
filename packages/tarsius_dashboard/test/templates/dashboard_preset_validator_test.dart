@@ -149,8 +149,12 @@ void main() {
         preset,
         providers: [provider.config],
         registry: ProviderRegistry([provider]),
+        resolveExpression: (expression) =>
+            expression.replaceAll('{{application}}', 'demo-app'),
       );
 
+      expect(provider.validatedExpressions.every((expression) =>
+          !expression.contains('{{application}}')), isTrue);
       expect(result.isCompatible, isFalse);
       expect(
         result.issues.where((issue) =>
@@ -217,12 +221,15 @@ class _PresetValidationProvider extends SimulatedProvider
         ));
 
   final QueryValidationStatus status;
+  final validatedExpressions = <String>[];
 
   @override
   Future<QueryValidationResult> validateQuery(
     QueryValidationRequest request,
-  ) async =>
-      status == QueryValidationStatus.invalid
+  ) async {
+    validatedExpressions.add(request.expression);
+    return status == QueryValidationStatus.invalid
           ? QueryValidationResult.invalid(['Invalid test expression.'])
-          : QueryValidationResult.valid();
+        : QueryValidationResult.valid();
+  }
 }
