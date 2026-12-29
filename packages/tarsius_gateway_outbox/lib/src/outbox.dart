@@ -89,10 +89,7 @@ abstract interface class GatewayOutboxPublisher {
   /// Publish before [deadline] and cancel transport work when it expires.
   /// The dispatcher also applies a local timeout as a final guard, but Dart
   /// Future.timeout cannot cancel an underlying network operation.
-  Future<void> publish(
-    GatewayOutboxEvent event, {
-    required DateTime deadline,
-  });
+  Future<void> publish(GatewayOutboxEvent event, {required DateTime deadline});
 }
 
 /// A safe, bounded failure classification supplied by a publisher.
