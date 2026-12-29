@@ -51,7 +51,12 @@ mixin _ResourceStoreMixin on _PostgresGatewayStoreBase
                   FOR UPDATE
                 ''',
           ),
-          parameters: _keyParameters(key),
+          parameters: key.isApplication
+              ? {'org': key.organizationId}
+              : {
+                  'org': key.organizationId,
+                  'app': key.applicationId,
+                },
         );
         if (parent.isEmpty || parent.single[0] != 'active') {
           throw StateError('parent_resource_not_active');
