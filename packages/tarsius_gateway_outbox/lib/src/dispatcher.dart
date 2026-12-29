@@ -119,21 +119,15 @@ class GatewayOutboxDispatcher {
     for (final lease in leases) {
       Object? publishFailure;
       try {
-        await _publisher
-            .publish(lease.event)
-            .timeout(_options.publishTimeout);
+        await _publisher.publish(lease.event).timeout(_options.publishTimeout);
       } on TimeoutException {
-        publishFailure = GatewayOutboxPublishException(
-          code: 'publish_timeout',
-        );
+        publishFailure = GatewayOutboxPublishException(code: 'publish_timeout');
       } on GatewayOutboxPublishException catch (error) {
         publishFailure = error;
       } catch (_) {
         // Never persist or log raw transport exceptions; they may contain
         // provider URLs, message bodies, credentials, or customer data.
-        publishFailure = GatewayOutboxPublishException(
-          code: 'publish_failed',
-        );
+        publishFailure = GatewayOutboxPublishException(code: 'publish_failed');
       }
 
       final now = _clock().toUtc();
