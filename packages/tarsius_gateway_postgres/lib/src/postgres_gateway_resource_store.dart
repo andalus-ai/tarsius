@@ -1,4 +1,3 @@
-
 part of tarsius_gateway_postgres;
 
 mixin _ResourceStoreMixin on _PostgresGatewayStoreBase
