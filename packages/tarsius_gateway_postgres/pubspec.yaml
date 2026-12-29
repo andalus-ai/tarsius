@@ -6,6 +6,8 @@ environment:
   sdk: ^3.9.0
 dependencies:
   postgres: ^3.8.0
+  tarsius_gateway_outbox:
+    path: ../tarsius_gateway_outbox
   tarsius_core:
     path: ../tarsius_core
   tarsius_gateway:

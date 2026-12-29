@@ -1,0 +1,8 @@
+name: tarsius_gateway_outbox
+description: Transport-neutral leased outbox delivery contracts and dispatcher for the Tarsius gateway.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.9.0
+dev_dependencies:
+  test: ^1.25.0
