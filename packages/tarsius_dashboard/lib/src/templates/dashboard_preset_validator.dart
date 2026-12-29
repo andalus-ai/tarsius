@@ -35,9 +35,8 @@ class DashboardPresetValidationResult {
       issues.where((issue) => issue.severity == PresetIssueSeverity.warning).length;
 }
 
-/// Checks whether configured provider capabilities can execute a preset's
-/// signal types. This is a capability check, not a query-language parser:
-/// backend-specific expressions still need validation by their provider.
+/// Checks preset signal compatibility and delegates expression validation to
+/// optional provider validators. It does not implement backend query parsers.
 class DashboardPresetValidator {
   DashboardPresetValidator._();
 
@@ -135,6 +134,7 @@ class DashboardPresetValidator {
     DashboardPreset preset, {
     required List<ProviderConfig> providers,
     required ProviderRegistry registry,
+    String Function(String expression)? resolveExpression,
     bool eventStoreAvailable = true,
     bool remoteQueryClientAvailable = false,
   }) async {
@@ -162,7 +162,8 @@ class DashboardPresetValidator {
         query.providerId,
         QueryValidationRequest(
           kind: query.kind,
-          expression: query.expression,
+          expression: resolveExpression?.call(query.expression) ??
+              query.expression,
         ),
       );
       switch (result.status) {
