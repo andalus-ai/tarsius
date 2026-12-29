@@ -48,7 +48,8 @@ class ProviderRegistry {
     String? target,
     QueryValidationRequest request,
   ) async {
-    if (request.expression.trim().isEmpty) {
+    if (request.expression.trim().isEmpty &&
+        request.kind != SignalKind.traces) {
       return QueryValidationResult.invalid(['Query expression is empty.']);
     }
 

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tarsius_core/tarsius_core.dart';
 import 'package:tarsius_dashboard/tarsius_dashboard.dart';
+import 'package:tarsius_providers/tarsius_providers.dart';
 
 void main() {
   group('DashboardPresetValidator', () {
@@ -138,5 +139,124 @@ void main() {
 
       expect(result.issues.single.code, 'panel-signal-mismatch');
     });
+
+    test('provider syntax rejection blocks preset installation', () async {
+      final preset = DashboardPresetCatalog.byId('service-health')!;
+      final provider = _PresetValidationProvider(
+        QueryValidationStatus.invalid,
+      );
+      final result = await DashboardPresetValidator.validateQueries(
+        preset,
+        providers: [provider.config],
+        registry: ProviderRegistry([provider]),
+        resolveExpression: (expression) =>
+            expression.replaceAll('{{application}}', 'demo-app'),
+      );
+
+      expect(provider.validatedExpressions.every((expression) =>
+          !expression.contains('{{application}}')), isTrue);
+      expect(result.isCompatible, isFalse);
+      expect(
+        result.issues.where((issue) =>
+            issue.code == 'query-expression-invalid').length,
+        preset.dashboard.panels.length,
+      );
+    });
+
+    test('unsupported query validation is a warning, not a blocker', () async {
+      final preset = DashboardPresetCatalog.byId('service-health')!;
+      final provider = SimulatedProvider(
+        const ProviderConfig(
+          id: 'sim',
+          name: 'Simulated',
+          type: ProviderType.simulated,
+          baseUrl: '',
+        ),
+      );
+      final result = await DashboardPresetValidator.validateQueries(
+        preset,
+        providers: [provider.config],
+        registry: ProviderRegistry([provider]),
+      );
+
+      expect(result.isCompatible, isTrue);
+      expect(result.warningCount, preset.dashboard.panels.length);
+      expect(
+        result.issues.every(
+          (issue) => issue.code == 'query-validation-unsupported',
+        ),
+        isTrue,
+      );
+    });
+
+
+    test('unavailable provider validator is a warning, not a blocker', () async {
+      final preset = DashboardPresetCatalog.byId('service-health')!;
+      final provider = _PresetValidationProvider(
+        QueryValidationStatus.unavailable,
+      );
+      final result = await DashboardPresetValidator.validateQueries(
+        preset,
+        providers: [provider.config],
+        registry: ProviderRegistry([provider]),
+      );
+
+      expect(result.isCompatible, isTrue);
+      expect(result.warningCount, preset.dashboard.panels.length);
+      expect(
+        result.issues.every(
+          (issue) => issue.code == 'query-validation-unavailable',
+        ),
+        isTrue,
+      );
+    });
+
+    test('remote query client keeps server-side validation unverified', () async {
+      final preset = DashboardPresetCatalog.byId('service-health')!;
+      final result = await DashboardPresetValidator.validateQueries(
+        preset,
+        providers: const [],
+        registry: ProviderRegistry(const []),
+        remoteQueryClientAvailable: true,
+      );
+
+      expect(result.isCompatible, isTrue);
+      expect(result.warningCount, preset.dashboard.panels.length);
+      expect(
+        result.issues.every(
+          (issue) => issue.code == 'remote-capability-unverified',
+        ),
+        isTrue,
+      );
+    });
   });
+}
+
+class _PresetValidationProvider extends SimulatedProvider
+    implements QueryValidationProvider {
+  _PresetValidationProvider(this.status)
+      : super(const ProviderConfig(
+          id: 'validator',
+          name: 'Validator',
+          type: ProviderType.simulated,
+          baseUrl: '',
+        ));
+
+  final QueryValidationStatus status;
+  final validatedExpressions = <String>[];
+
+  @override
+  Future<QueryValidationResult> validateQuery(
+    QueryValidationRequest request,
+  ) async {
+    validatedExpressions.add(request.expression);
+    return switch (status) {
+      QueryValidationStatus.valid => QueryValidationResult.valid(),
+      QueryValidationStatus.invalid =>
+        QueryValidationResult.invalid(['Invalid test expression.']),
+      QueryValidationStatus.unsupported => QueryValidationResult.unsupported(),
+      QueryValidationStatus.unavailable =>
+        QueryValidationResult.unavailable(),
+    };
+  }
 }
