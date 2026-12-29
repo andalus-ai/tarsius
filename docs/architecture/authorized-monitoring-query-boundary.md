@@ -1,6 +1,6 @@
 # Authorized Monitoring Query Boundary
 
-Status: core client SPI, dashboard/embed routing, Dart HTTP client adapter, framework-neutral gateway application service, optional Shelf HTTP binding, optional OAuth 2.0 introspection authenticator, and optional OIDC discovery/JWKS JWT authenticator implemented. Resource registry, provider-secret resolver, durable audit, distributed quotas, and production deployment hardening remain outstanding.
+Status: core client SPI, dashboard/embed routing, Dart HTTP client adapter, framework-neutral gateway application service, optional Shelf HTTP binding, optional OAuth 2.0 introspection authenticator, and optional OIDC discovery/JWKS JWT authenticator implemented. Resource registry and PostgreSQL directory/resource persistence are implemented and verified. Provider-secret resolver, durable query-audit sink, distributed quotas, and production deployment hardening remain outstanding.
 
 This document defines the smallest Tarsius-owned boundary between Flutter
 presentation and telemetry backends. It is intentionally independent of
