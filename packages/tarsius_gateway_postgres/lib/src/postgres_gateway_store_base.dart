@@ -165,6 +165,3 @@ void _validatePrincipal(Principal principal) {
     throw ArgumentError('invalid_principal');
   }
 }
-library tarsius_gateway_postgres;
-
-export 'src/postgres_gateway_store.dart';
