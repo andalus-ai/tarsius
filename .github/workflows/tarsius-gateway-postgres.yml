@@ -60,6 +60,8 @@ jobs:
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
             -f packages/tarsius_gateway_postgres/migrations/001_gateway_control_plane.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \\
+            -f packages/tarsius_gateway_postgres/migrations/002_gateway_outbox_delivery.sql
       - name: Resolve dependencies
         working-directory: packages/tarsius_gateway_postgres
         run: dart pub get
