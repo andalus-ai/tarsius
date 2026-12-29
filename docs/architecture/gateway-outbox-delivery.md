@@ -50,8 +50,13 @@ unexpired lease deadline:
 - A stale or expired lease returns `false`; it cannot overwrite a newer
   worker's state.
 
-The dispatcher uses a bounded batch, per-publish timeout, capped exponential
-backoff, configurable maximum attempts, and safe error codes. Unexpected
+The dispatcher uses a bounded batch, bounded parallelism, per-publish absolute
+deadlines, capped exponential backoff, configurable maximum attempts, and safe
+error codes. It calculates the number of publish waves as
+`ceil(batchSize / parallelism)` and rejects configurations whose lease does not
+cover all worst-case publish timeouts plus a safety margin. Publishers must
+honor the supplied deadline and cancel their underlying network operation;
+`Future.timeout` alone cannot cancel an in-flight transport. Unexpected
 publisher exceptions are reduced to `publish_failed`; raw exception text is
 never persisted.
 
@@ -62,11 +67,9 @@ and then lose its lease before the acknowledgement commits. The event can be
 delivered again. Every publisher and downstream consumer must deduplicate by
 the immutable event ID.
 
-Set the lease duration longer than the publish timeout with operational slack.
-The timeout on a Dart future does not guarantee cancellation of an underlying
-network operation; transports should implement their own cancellation and
-bounded request deadlines. If a process crashes, the lease expires and another
-worker can reclaim the event.
+Set the lease duration to cover every bounded publish wave plus operational
+slack. If a process crashes, the lease expires and another worker can reclaim
+the event.
 
 The dispatcher deliberately has no timer or background isolate. The host
 schedules `dispatchOnce()`, controls shutdown, and exports metrics such as

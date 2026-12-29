@@ -41,24 +41,38 @@ class GatewayOutboxRetryPolicy {
 class GatewayOutboxDispatcherOptions {
   const GatewayOutboxDispatcherOptions({
     this.batchSize = 25,
-    this.leaseDuration = const Duration(seconds: 45),
-    this.publishTimeout = const Duration(seconds: 20),
+    this.parallelism = 5,
+    this.leaseDuration = const Duration(seconds: 90),
+    this.publishTimeout = const Duration(seconds: 10),
+    this.leaseSafetyMargin = const Duration(seconds: 15),
     this.retryPolicy = const GatewayOutboxRetryPolicy(),
   });
 
   final int batchSize;
+  final int parallelism;
   final Duration leaseDuration;
   final Duration publishTimeout;
+  final Duration leaseSafetyMargin;
   final GatewayOutboxRetryPolicy retryPolicy;
 
   void validate() {
     retryPolicy.validate();
     if (batchSize < 1 ||
         batchSize > 500 ||
+        parallelism < 1 ||
+        parallelism > 500 ||
         leaseDuration <= Duration.zero ||
         publishTimeout <= Duration.zero ||
-        leaseDuration <= publishTimeout) {
+        leaseSafetyMargin < Duration.zero) {
       throw ArgumentError('invalid_outbox_dispatcher_options');
+    }
+
+    final waves = (batchSize + parallelism - 1) ~/ parallelism;
+    final requiredLeaseMicros =
+        publishTimeout.inMicroseconds * waves +
+        leaseSafetyMargin.inMicroseconds;
+    if (leaseDuration.inMicroseconds <= requiredLeaseMicros) {
+      throw ArgumentError('outbox_lease_does_not_cover_batch_budget');
     }
   }
 }
@@ -79,7 +93,9 @@ class GatewayOutboxDispatchResult {
   final int leaseLost;
 }
 
-/// Executes one bounded delivery batch.
+enum _LeaseOutcome { published, retryScheduled, deadLettered, leaseLost }
+
+/// Executes one bounded delivery batch with bounded parallel publishing.
 ///
 /// This class deliberately does not own a timer or process lifecycle. A host
 /// scheduler calls [dispatchOnce] at its chosen cadence and owns shutdown.
@@ -116,64 +132,27 @@ class GatewayOutboxDispatcher {
     var deadLettered = 0;
     var leaseLost = 0;
 
-    for (final lease in leases) {
-      Object? publishFailure;
-      try {
-        await _publisher.publish(lease.event).timeout(_options.publishTimeout);
-      } on TimeoutException {
-        publishFailure = GatewayOutboxPublishException(code: 'publish_timeout');
-      } on GatewayOutboxPublishException catch (error) {
-        publishFailure = error;
-      } catch (_) {
-        // Never persist or log raw transport exceptions; they may contain
-        // provider URLs, message bodies, credentials, or customer data.
-        publishFailure = GatewayOutboxPublishException(code: 'publish_failed');
-      }
-
-      final now = _clock().toUtc();
-      if (publishFailure == null) {
-        final acknowledged = await _store.markPublished(
-          eventId: lease.event.eventId,
-          leaseToken: lease.leaseToken,
-          now: now,
-        );
-        if (acknowledged) {
-          published++;
-        } else {
-          leaseLost++;
-        }
-        continue;
-      }
-
-      final failure = publishFailure as GatewayOutboxPublishException;
-      if (!failure.retryable ||
-          lease.attempt >= _options.retryPolicy.maxAttempts) {
-        final moved = await _store.markDeadLetter(
-          eventId: lease.event.eventId,
-          leaseToken: lease.leaseToken,
-          now: now,
-          errorCode: failure.code,
-        );
-        if (moved) {
-          deadLettered++;
-        } else {
-          leaseLost++;
-        }
-      } else {
-        final availableAt = now.add(
-          _options.retryPolicy.delayForAttempt(lease.attempt),
-        );
-        final moved = await _store.scheduleRetry(
-          eventId: lease.event.eventId,
-          leaseToken: lease.leaseToken,
-          now: now,
-          availableAt: availableAt,
-          errorCode: failure.code,
-        );
-        if (moved) {
-          retryScheduled++;
-        } else {
-          leaseLost++;
+    for (
+      var offset = 0;
+      offset < leases.length;
+      offset += _options.parallelism
+    ) {
+      final wave = leases.skip(offset).take(_options.parallelism);
+      final outcomes = await Future.wait(wave.map(_dispatchLease));
+      for (final outcome in outcomes) {
+        switch (outcome) {
+          case _LeaseOutcome.published:
+            published++;
+            break;
+          case _LeaseOutcome.retryScheduled:
+            retryScheduled++;
+            break;
+          case _LeaseOutcome.deadLettered:
+            deadLettered++;
+            break;
+          case _LeaseOutcome.leaseLost:
+            leaseLost++;
+            break;
         }
       }
     }
@@ -185,5 +164,58 @@ class GatewayOutboxDispatcher {
       deadLettered: deadLettered,
       leaseLost: leaseLost,
     );
+  }
+
+  Future<_LeaseOutcome> _dispatchLease(GatewayOutboxLease lease) async {
+    Object? publishFailure;
+    final publishStartedAt = _clock().toUtc();
+    final publishDeadline = publishStartedAt.add(_options.publishTimeout);
+    try {
+      await _publisher
+          .publish(lease.event, deadline: publishDeadline)
+          .timeout(_options.publishTimeout);
+    } on TimeoutException {
+      publishFailure = GatewayOutboxPublishException(code: 'publish_timeout');
+    } on GatewayOutboxPublishException catch (error) {
+      publishFailure = error;
+    } catch (_) {
+      // Never persist or log raw transport exceptions; they may contain
+      // provider URLs, message bodies, credentials, or customer data.
+      publishFailure = GatewayOutboxPublishException(code: 'publish_failed');
+    }
+
+    final now = _clock().toUtc();
+    if (publishFailure == null) {
+      final acknowledged = await _store.markPublished(
+        eventId: lease.event.eventId,
+        leaseToken: lease.leaseToken,
+        now: now,
+      );
+      return acknowledged ? _LeaseOutcome.published : _LeaseOutcome.leaseLost;
+    }
+
+    final failure = publishFailure as GatewayOutboxPublishException;
+    if (!failure.retryable ||
+        lease.attempt >= _options.retryPolicy.maxAttempts) {
+      final moved = await _store.markDeadLetter(
+        eventId: lease.event.eventId,
+        leaseToken: lease.leaseToken,
+        now: now,
+        errorCode: failure.code,
+      );
+      return moved ? _LeaseOutcome.deadLettered : _LeaseOutcome.leaseLost;
+    }
+
+    final availableAt = now.add(
+      _options.retryPolicy.delayForAttempt(lease.attempt),
+    );
+    final moved = await _store.scheduleRetry(
+      eventId: lease.event.eventId,
+      leaseToken: lease.leaseToken,
+      now: now,
+      availableAt: availableAt,
+      errorCode: failure.code,
+    );
+    return moved ? _LeaseOutcome.retryScheduled : _LeaseOutcome.leaseLost;
   }
 }

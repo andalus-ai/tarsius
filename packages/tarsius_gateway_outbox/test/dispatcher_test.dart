@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:test/test.dart';
 import 'package:tarsius_gateway_outbox/tarsius_gateway_outbox.dart';
 
@@ -57,13 +59,20 @@ class _Store implements GatewayOutboxStore {
 class _Publisher implements GatewayOutboxPublisher {
   _Publisher(this.publishEvent);
 
-  final Future<void> Function(GatewayOutboxEvent event) publishEvent;
+  final Future<void> Function(
+    GatewayOutboxEvent event, {
+    required DateTime deadline,
+  })
+  publishEvent;
   final publishedIds = <String>[];
 
   @override
-  Future<void> publish(GatewayOutboxEvent event) async {
+  Future<void> publish(
+    GatewayOutboxEvent event, {
+    required DateTime deadline,
+  }) async {
     publishedIds.add(event.eventId);
-    await publishEvent(event);
+    await publishEvent(event, deadline: deadline);
   }
 }
 
@@ -95,7 +104,7 @@ void main() {
 
   test('publishes and acknowledges a successfully delivered event', () async {
     final store = _Store([_lease()]);
-    final publisher = _Publisher((_) async {});
+    final publisher = _Publisher((_, {required DateTime deadline}) async {});
     final dispatcher = GatewayOutboxDispatcher(
       store: store,
       publisher: publisher,
@@ -118,7 +127,7 @@ void main() {
     () async {
       final store = _Store([_lease(attempt: 2)]);
       final publisher = _Publisher(
-        (_) async =>
+        (_, {required DateTime deadline}) async =>
             throw GatewayOutboxPublishException(code: 'broker_unavailable'),
       );
       final dispatcher = GatewayOutboxDispatcher(
@@ -144,10 +153,11 @@ void main() {
   test('dead-letters a non-retryable publisher failure immediately', () async {
     final store = _Store([_lease()]);
     final publisher = _Publisher(
-      (_) async => throw GatewayOutboxPublishException(
-        code: 'invalid_destination',
-        retryable: false,
-      ),
+      (_, {required DateTime deadline}) async =>
+          throw GatewayOutboxPublishException(
+            code: 'invalid_destination',
+            retryable: false,
+          ),
     );
     final dispatcher = GatewayOutboxDispatcher(
       store: store,
@@ -166,7 +176,8 @@ void main() {
   test('dead-letters after the configured maximum attempt', () async {
     final store = _Store([_lease(attempt: 3)]);
     final publisher = _Publisher(
-      (_) async => throw StateError('must not persist this message'),
+      (_, {required DateTime deadline}) async =>
+          throw StateError('must not persist this message'),
     );
     final dispatcher = GatewayOutboxDispatcher(
       store: store,
@@ -185,7 +196,7 @@ void main() {
 
   test('counts a stale lease instead of acknowledging it', () async {
     final store = _Store([_lease()])..settlementResult = false;
-    final publisher = _Publisher((_) async {});
+    final publisher = _Publisher((_, {required DateTime deadline}) async {});
     final dispatcher = GatewayOutboxDispatcher(
       store: store,
       publisher: publisher,
@@ -204,7 +215,7 @@ void main() {
       _lease(id: 'two', token: 'lease-2'),
       _lease(id: 'three', token: 'lease-3'),
     ]);
-    final publisher = _Publisher((_) async {});
+    final publisher = _Publisher((_, {required DateTime deadline}) async {});
     final dispatcher = GatewayOutboxDispatcher(
       store: store,
       publisher: publisher,
@@ -230,17 +241,65 @@ void main() {
     expect(policy.delayForAttempt(8), const Duration(seconds: 7));
   });
 
-  test('rejects a lease shorter than the publish timeout', () {
+  test('rejects a lease that cannot cover all publish waves', () {
     expect(
       () => GatewayOutboxDispatcher(
         store: _Store([]),
-        publisher: _Publisher((_) async {}),
+        publisher: _Publisher((_, {required DateTime deadline}) async {}),
         options: const GatewayOutboxDispatcherOptions(
-          leaseDuration: Duration(seconds: 10),
+          batchSize: 25,
+          parallelism: 5,
+          leaseDuration: Duration(seconds: 65),
           publishTimeout: Duration(seconds: 10),
+          leaseSafetyMargin: Duration(seconds: 15),
         ),
       ),
       throwsArgumentError,
     );
   });
+
+  test(
+    'publishes concurrently without exceeding configured parallelism',
+    () async {
+      var active = 0;
+      var maximumActive = 0;
+      final firstWaveStarted = Completer<void>();
+      final store = _Store([
+        _lease(id: 'one'),
+        _lease(id: 'two', token: 'lease-2'),
+        _lease(id: 'three', token: 'lease-3'),
+        _lease(id: 'four', token: 'lease-4'),
+        _lease(id: 'five', token: 'lease-5'),
+        _lease(id: 'six', token: 'lease-6'),
+        _lease(id: 'seven', token: 'lease-7'),
+      ]);
+      final publisher = _Publisher((_, {required DateTime deadline}) async {
+        active++;
+        if (active > maximumActive) maximumActive = active;
+        if (active == 3 && !firstWaveStarted.isCompleted) {
+          firstWaveStarted.complete();
+        }
+        await Future.delayed(const Duration(milliseconds: 5));
+        active--;
+      });
+      final dispatcher = GatewayOutboxDispatcher(
+        store: store,
+        publisher: publisher,
+        options: const GatewayOutboxDispatcherOptions(
+          batchSize: 7,
+          parallelism: 3,
+          leaseDuration: Duration(seconds: 1),
+          publishTimeout: Duration(milliseconds: 50),
+          leaseSafetyMargin: Duration(milliseconds: 50),
+        ),
+        clock: () => now,
+      );
+
+      final result = await dispatcher.dispatchOnce();
+
+      await firstWaveStarted.future;
+      expect(result.published, 7);
+      expect(maximumActive, 3);
+    },
+  );
 }
