@@ -35,12 +35,12 @@ abstract class _PostgresGatewayStoreBase {
 }
 
 Map<String, Object?> _bindingParameters(GatewayProviderBinding binding) => {
-      'org': binding.resource.organizationId,
-      'app': binding.resource.applicationId,
-      'env': binding.resource.environmentId,
-      'provider': binding.providerId,
-      'enabled': binding.enabled,
-    };
+  'org': binding.resource.organizationId,
+  'app': binding.resource.applicationId,
+  'env': binding.resource.environmentId,
+  'provider': binding.providerId,
+  'enabled': binding.enabled,
+};
 
 String _resourceTable(GatewayResourceKey key) {
   if (key.isOrganization) return 'tarsius_gateway_organizations';
@@ -71,23 +71,23 @@ String _keyPredicate(GatewayResourceKey key) {
 }
 
 Map<String, Object?> _keyParameters(GatewayResourceKey key) => {
-      'org': key.organizationId,
-      if (key.applicationId != null) 'app': key.applicationId,
-      if (key.environmentId != null) 'env': key.environmentId,
-    };
+  'org': key.organizationId,
+  if (key.applicationId != null) 'app': key.applicationId,
+  if (key.environmentId != null) 'env': key.environmentId,
+};
 
 Map<String, Object?> _resourceValues(GatewayResourceKey key) => {
-      'organizationId': key.organizationId,
-      if (key.applicationId != null) 'applicationId': key.applicationId,
-      if (key.environmentId != null) 'environmentId': key.environmentId,
-    };
+  'organizationId': key.organizationId,
+  if (key.applicationId != null) 'applicationId': key.applicationId,
+  if (key.environmentId != null) 'environmentId': key.environmentId,
+};
 
 String _parameterName(String column) => switch (column) {
-      'organization_id' => 'org',
-      'application_id' => 'app',
-      'environment_id' => 'env',
-      _ => throw ArgumentError.value(column),
-    };
+  'organization_id' => 'org',
+  'application_id' => 'app',
+  'environment_id' => 'env',
+  _ => throw ArgumentError.value(column),
+};
 
 GatewayResourceKind _resourceKind(GatewayResourceKey key) {
   if (key.isOrganization) return GatewayResourceKind.organization;
@@ -97,21 +97,21 @@ GatewayResourceKind _resourceKind(GatewayResourceKey key) {
 }
 
 GatewayResourceStatus _resourceStatus(String value) => switch (value) {
-      'active' => GatewayResourceStatus.active,
-      'disabled' => GatewayResourceStatus.disabled,
-      'deleted' => GatewayResourceStatus.deleted,
-      _ => throw StateError('unknown_resource_status'),
-    };
+  'active' => GatewayResourceStatus.active,
+  'disabled' => GatewayResourceStatus.disabled,
+  'deleted' => GatewayResourceStatus.deleted,
+  _ => throw StateError('unknown_resource_status'),
+};
 
 String _resourceStatusName(GatewayResourceStatus value) => value.name;
 
 DirectoryPrincipalStatus _directoryStatus(String value) => switch (value) {
-      'active' => DirectoryPrincipalStatus.active,
-      'disabled' => DirectoryPrincipalStatus.disabled,
-      'suspended' => DirectoryPrincipalStatus.suspended,
-      'deleted' => DirectoryPrincipalStatus.deleted,
-      _ => throw StateError('unknown_principal_status'),
-    };
+  'active' => DirectoryPrincipalStatus.active,
+  'disabled' => DirectoryPrincipalStatus.disabled,
+  'suspended' => DirectoryPrincipalStatus.suspended,
+  'deleted' => DirectoryPrincipalStatus.deleted,
+  _ => throw StateError('unknown_principal_status'),
+};
 
 String _directoryStatusName(DirectoryPrincipalStatus value) => value.name;
 
@@ -156,9 +156,11 @@ void _validatePrincipal(Principal principal) {
   if (principal.id.trim().isEmpty ||
       principal.id.length > 512 ||
       principal.displayName.trim().isEmpty ||
-      principal.assignments.any((assignment) =>
-          BuiltInRoles.byId(assignment.roleId) == null ||
-          !assignment.hasValidScopeHierarchy) ||
+      principal.assignments.any(
+        (assignment) =>
+            BuiltInRoles.byId(assignment.roleId) == null ||
+            !assignment.hasValidScopeHierarchy,
+      ) ||
       principal.assignments.toSet().length != principal.assignments.length) {
     throw ArgumentError('invalid_principal');
   }

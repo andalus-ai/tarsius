@@ -8,6 +8,7 @@ export 'src/in_memory_event_store.dart';
 export 'src/loki_provider.dart';
 export 'src/operational_events_provider.dart';
 export 'src/prometheus_provider.dart';
+export 'src/provider_execution_context.dart';
 export 'src/provider_factory.dart';
 export 'src/provider_registry.dart';
 export 'src/simulated_provider.dart';
