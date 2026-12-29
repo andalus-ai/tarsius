@@ -1,4 +1,5 @@
 import 'package:tarsius_core/tarsius_core.dart';
+import 'package:tarsius_providers/tarsius_providers.dart';
 
 import 'dashboard_presets.dart';
 
@@ -118,6 +119,81 @@ class DashboardPresetValidator {
               ? 'Configured provider "$target" is missing or does not support ${query.kind.name}.'
               : 'No configured provider supports ${query.kind.name}. Add a compatible provider before installing this preset.',
         ));
+      }
+    }
+    return DashboardPresetValidationResult(List.unmodifiable(issues));
+  }
+
+  /// Performs capability checks and then asks the selected local provider
+  /// to validate each supported query without executing it.
+  ///
+  /// Unsupported and unavailable validators are warnings; only an explicit
+  /// provider rejection blocks installation. Remote query clients retain the
+  /// existing capability-unverified warning because their server-side
+  /// validation contract is not currently exposed to the console.
+  static Future<DashboardPresetValidationResult> validateQueries(
+    DashboardPreset preset, {
+    required List<ProviderConfig> providers,
+    required ProviderRegistry registry,
+    bool eventStoreAvailable = true,
+    bool remoteQueryClientAvailable = false,
+  }) async {
+    final base = validate(
+      preset,
+      providers: providers,
+      eventStoreAvailable: eventStoreAvailable,
+      remoteQueryClientAvailable: remoteQueryClientAvailable,
+    );
+    if (remoteQueryClientAvailable) return base;
+
+    final issues = [...base.issues];
+    for (final panel in preset.dashboard.panels) {
+      final query = panel.query;
+      if (query == null || query.kind == SignalKind.events) continue;
+      if (base.issues.any((issue) =>
+          issue.panelId == panel.id &&
+          (issue.code == 'panel-signal-mismatch' ||
+              issue.code == 'provider-capability-missing' ||
+              issue.code == 'provider-alias-mismatch'))) {
+        continue;
+      }
+
+      final result = await registry.validateQuery(
+        query.providerId,
+        QueryValidationRequest(
+          kind: query.kind,
+          expression: query.expression,
+        ),
+      );
+      switch (result.status) {
+        case QueryValidationStatus.valid:
+          break;
+        case QueryValidationStatus.invalid:
+          issues.add(_issue(
+            panel,
+            'query-expression-invalid',
+            result.diagnostics.isEmpty
+                ? 'The provider rejected this query expression.'
+                : result.diagnostics.join(' '),
+          ));
+        case QueryValidationStatus.unsupported:
+          issues.add(_issue(
+            panel,
+            'query-validation-unsupported',
+            result.diagnostics.isEmpty
+                ? 'The provider does not support non-executing query validation; syntax was not verified.'
+                : result.diagnostics.join(' '),
+            severity: PresetIssueSeverity.warning,
+          ));
+        case QueryValidationStatus.unavailable:
+          issues.add(_issue(
+            panel,
+            'query-validation-unavailable',
+            result.diagnostics.isEmpty
+                ? 'The provider query validator is temporarily unavailable; syntax was not verified.'
+                : result.diagnostics.join(' '),
+            severity: PresetIssueSeverity.warning,
+          ));
       }
     }
     return DashboardPresetValidationResult(List.unmodifiable(issues));
