@@ -52,8 +52,8 @@ SELECT
 FROM tarsius_gateway_audit_outbox
 ON CONFLICT (event_id) DO NOTHING;
 
-ALTER TABLE tarsius_gateway_audit_outbox
-  DROP COLUMN IF EXISTS published_at;
+-- Keep the legacy published_at column unused for migration replay compatibility.
+-- Migration 002's delivery table is the sole source of delivery status.
 
 CREATE INDEX IF NOT EXISTS tarsius_gateway_outbox_delivery_pending_idx
   ON tarsius_gateway_outbox_delivery (available_at, event_id)
