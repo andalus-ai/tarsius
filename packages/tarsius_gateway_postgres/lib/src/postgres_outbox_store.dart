@@ -65,25 +65,27 @@ class PostgresGatewayOutboxStore implements GatewayOutboxStore {
         },
       ),
     );
-    return rows.map((row) {
-      final values = row.toColumnMap();
-      final event = GatewayOutboxEvent(
-        eventId: values['event_id'] as String,
-        eventType: values['event_type'] as String,
-        aggregateType: values['aggregate_type'] as String,
-        aggregateKey: _outboxJsonObject(values['aggregate_key']),
-        actorId: values['actor_id'] as String,
-        occurredAt: _outboxDateTime(values['occurred_at']),
-        payload: _outboxJsonObject(values['payload']),
-        createdAt: _outboxDateTime(values['created_at']),
-      );
-      return GatewayOutboxLease(
-        event: event,
-        attempt: (values['attempts'] as num).toInt(),
-        leaseToken: values['lease_token'] as String,
-        leaseUntil: _outboxDateTime(values['lease_until']),
-      );
-    }).toList(growable: false);
+    return rows
+        .map((row) {
+          final values = row.toColumnMap();
+          final event = GatewayOutboxEvent(
+            eventId: values['event_id'] as String,
+            eventType: values['event_type'] as String,
+            aggregateType: values['aggregate_type'] as String,
+            aggregateKey: _outboxJsonObject(values['aggregate_key']),
+            actorId: values['actor_id'] as String,
+            occurredAt: _outboxDateTime(values['occurred_at']),
+            payload: _outboxJsonObject(values['payload']),
+            createdAt: _outboxDateTime(values['created_at']),
+          );
+          return GatewayOutboxLease(
+            event: event,
+            attempt: (values['attempts'] as num).toInt(),
+            leaseToken: values['lease_token'] as String,
+            leaseUntil: _outboxDateTime(values['lease_until']),
+          );
+        })
+        .toList(growable: false);
   }
 
   @override
@@ -127,7 +129,7 @@ class PostgresGatewayOutboxStore implements GatewayOutboxStore {
     _validateOutboxErrorCode(errorCode);
     final at = now.toUtc();
     final retryAt = availableAt.toUtc();
-    if (retryAt <= at) throw ArgumentError.value(availableAt, 'availableAt');
+    if (!retryAt.isAfter(at)) throw ArgumentError.value(availableAt, 'availableAt');
     final rows = await _pool.execute(
       Sql.named('''
         UPDATE tarsius_gateway_outbox_delivery
@@ -205,3 +207,6 @@ void _validateOutboxErrorCode(String errorCode) {
     throw ArgumentError.value(errorCode, 'errorCode');
   }
 }
+library tarsius_gateway_postgres;
+
+export 'src/postgres_gateway_store.dart';
