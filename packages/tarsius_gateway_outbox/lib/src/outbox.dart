@@ -91,10 +91,7 @@ abstract interface class GatewayOutboxPublisher {
 
 /// A safe, bounded failure classification supplied by a publisher.
 class GatewayOutboxPublishException implements Exception {
-  GatewayOutboxPublishException({
-    required this.code,
-    this.retryable = true,
-  }) {
+  GatewayOutboxPublishException({required this.code, this.retryable = true}) {
     if (code.trim().isEmpty || code.length > 128) {
       throw ArgumentError.value(code, 'code');
     }
