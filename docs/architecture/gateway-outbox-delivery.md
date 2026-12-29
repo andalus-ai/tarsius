@@ -27,10 +27,11 @@ creation time. Delivery state contains attempts, availability time, lease
 token/deadline, published/dead-letter timestamps, and a bounded error code.
 
 The migration preserves any earlier `published_at` state while backfilling the
-delivery table, then removes the mutable column and old pending index. Event
-updates are rejected by a database trigger. Retention deletion is a separate
-host maintenance responsibility and cascades to the corresponding delivery
-row.
+delivery table and drops the legacy pending index. The old nullable event-table
+column is retained but never used; the delivery table is the sole source of
+delivery status. Event updates are rejected by a database trigger. Retention
+deletion is a separate host maintenance responsibility and cascades to the
+corresponding delivery row.
 
 ## Claim and settlement protocol
 
