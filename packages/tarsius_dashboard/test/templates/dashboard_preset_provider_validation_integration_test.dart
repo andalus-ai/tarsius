@@ -19,12 +19,12 @@ void main() {
         expect(request.headers.containsKey('x-scope-orgid'), isFalse);
 
         switch (request.url.path) {
-          case '/api/v1/parse_query':
+          case '/api/v1/format_query':
             expect(request.bodyFields['query'], contains('demo-app'));
             return http.Response(
               jsonEncode({
                 'status': 'success',
-                'data': {'type': 'aggregateExpr'},
+                'data': request.bodyFields['query'],
               }),
               200,
             );
@@ -90,7 +90,7 @@ void main() {
       expect(result.isCompatible, isTrue);
       expect(result.issues, isEmpty);
       expect(requests.map((request) => request.url.path), containsAll([
-        '/api/v1/parse_query',
+        '/api/v1/format_query',
         '/loki/api/v1/format_query',
       ]));
       expect(requests, hasLength(2));
