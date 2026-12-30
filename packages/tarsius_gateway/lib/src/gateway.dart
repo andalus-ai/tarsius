@@ -559,6 +559,7 @@ class MonitoringQueryGateway {
       scope: scope,
       providerId: providerId,
       cancellation: cancellation,
+      cancellationReason: cancellationReason,
       action: (context) async {
         final provider = await _providers.traces(scope, providerId);
         await _checkExecutionAuthorization(
