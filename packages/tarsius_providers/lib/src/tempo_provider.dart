@@ -3,9 +3,47 @@ import 'package:tarsius_core/tarsius_core.dart';
 import 'http_provider.dart';
 import 'time_util.dart';
 import 'provider_execution_context.dart';
+import 'traceql_validator.dart';
 
-class TempoProvider extends HttpTelemetryProvider implements TracesProvider {
-  TempoProvider(super.config, {super.client});
+class TempoProvider extends HttpTelemetryProvider
+    implements TracesProvider, QueryValidationProvider {
+  TempoProvider(
+    super.config, {
+    super.client,
+    TraceQLValidator? traceQLValidator,
+  }) : _traceQLValidator = traceQLValidator;
+
+  final TraceQLValidator? _traceQLValidator;
+
+  /// Validates TraceQL only through an injected local parser.
+  ///
+  /// Tempo's documented HTTP API does not currently expose a dedicated
+  /// syntax-only endpoint. This method never falls back to /api/search.
+  @override
+  Future<QueryValidationResult> validateQuery(
+    QueryValidationRequest request,
+  ) async {
+    if (request.kind != SignalKind.traces) {
+      return QueryValidationResult.unsupported(
+        'Tempo validates trace expressions only.',
+      );
+    }
+
+    final validator = _traceQLValidator;
+    if (validator == null) {
+      return QueryValidationResult.unsupported(
+        'No local TraceQL parser is configured for this Tempo provider.',
+      );
+    }
+
+    try {
+      return await validator(request.expression);
+    } catch (_) {
+      return QueryValidationResult.unavailable(
+        'The local TraceQL parser could not complete validation.',
+      );
+    }
+  }
 
   @override
   Set<ProviderCapability> get capabilities => {ProviderCapability.traces};

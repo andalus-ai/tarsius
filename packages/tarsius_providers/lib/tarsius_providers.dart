@@ -13,3 +13,4 @@ export 'src/provider_factory.dart';
 export 'src/provider_registry.dart';
 export 'src/simulated_provider.dart';
 export 'src/tempo_provider.dart';
+export 'src/traceql_validator.dart';
