@@ -210,7 +210,9 @@ void main() {
     ]);
   });
 
-  test('observes redacted cancellation reason and elapsed duration', () async {
+  test(
+    'observes redacted cancellation reason and elapsed duration',
+    () async {
     final provider = _CancellableMetrics();
     final cancellation = StreamController<void>();
     final observer = _RecordingObserver();
@@ -242,12 +244,16 @@ void main() {
     await provider.cancelled.future;
 
     final observation = observer.observations.single;
-    expect(observation.cancellationReason, GatewayCancellationReason.clientDisconnected);
+    expect(
+      observation.cancellationReason,
+      GatewayCancellationReason.clientDisconnected,
+    );
     expect(observation.reasonCode, 'query_cancelled');
     expect(observation.duration, greaterThanOrEqualTo(Duration.zero));
     expect(observation.toString(), isNot(contains('sensitive-query')));
     await cancellation.close();
-  });
+    },
+  );
 
   test('propagates caller cancellation to an opted-in provider', () async {
     final provider = _CancellableMetrics();
