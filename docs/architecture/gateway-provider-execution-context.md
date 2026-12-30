@@ -70,3 +70,24 @@ already escaped the provider adapter.
   is documented.
 - Provider adapters close resources and stop remote work when their underlying
   client supports cancellation.
+
+
+## Cancellation lifecycle observations (G6.11)
+
+`GatewayExecutionObserver` is an optional, framework-neutral telemetry SPI.
+It receives one `GatewayExecutionObservation` when an execution finishes, with
+outcome, a safe reason code, elapsed duration, and an optional typed
+`GatewayCancellationReason` (`caller`, `clientDisconnected`, `administrative`,
+or `deadlineExceeded`). Hosts identify the source of an external cancellation
+when passing the cancellation stream; deadline expiry is assigned by the
+gateway.
+
+Observations intentionally omit principal identifiers, tenant/resource scope,
+provider identifiers, query expressions, credentials, telemetry contents and
+raw exception messages. The observer is not an audit store. Observer failures
+are isolated so telemetry cannot alter the query result; durable audit remains
+the responsibility of `GatewayAuditSink`.
+
+Elapsed duration measures the gateway's observed request lifecycle, not proof
+that a remote provider or backend has stopped. Cancellation remains
+cooperative, and already-dispatched remote work may outlive the gateway call.
