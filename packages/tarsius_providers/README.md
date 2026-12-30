@@ -14,74 +14,62 @@ Telemetry provider adapters and provider resolution for TARSIUS.
 
 The core `QueryValidationProvider` capability is optional and is dispatched by
 the registry using the same explicit provider ID or primary-provider alias as
-query routing. Validation must not execute telemetry queries.
+query routing. Validation must never execute telemetry queries.
 
-- **Prometheus:** calls the non-executing `/api/v1/parse_query` endpoint. The
-  Prometheus documentation marks this endpoint experimental and intended for
-  its own UI, so availability and response shape may vary by server version.
-  Servers that do not expose it report `unsupported`; parser rejections report
-  `invalid`; authorization and transient failures report `unavailable`.
-- **Loki:** calls `/loki/api/v1/format_query` to parse and normalize LogQL without
-  running a log query. Older servers without this endpoint report
+| Backend | Validation mechanism | Compatibility behavior |
+| --- | --- | --- |
+| Prometheus | `POST /api/v1/format_query` | Uses the documented formatting endpoint. A missing endpoint is `unsupported`; a parser rejection is `invalid`. |
+| Loki | `POST /loki/api/v1/format_query` | Uses Loki's documented LogQL formatter, exposed by all components. Missing endpoint is `unsupported`. |
+| Tempo | Injected local `TraceQLValidator` | No supported syntax-only HTTP endpoint is used. Without a local parser, result is `unsupported`. |
+
+### Compatibility policy
+
+Do not infer support from a product name or assumed minimum version. Backend
+distributions, proxies and managed services can expose different API surfaces.
+Tarsius detects support at request time:
+
+- HTTP 404, 405 or 501 means the validation endpoint is not exposed and returns
   `unsupported`.
-- **Tempo:** remains `unsupported` until a supported non-executing TraceQL
-  parser/validation endpoint is available. The adapter deliberately does not
-  run a trace search to infer syntax validity.
+- HTTP 400 or 422 means the backend rejected the expression and returns
+  `invalid`.
+- Authorization failures, server errors, transport failures, timeouts and
+  unexpected response shapes return `unavailable`.
+- A successful formatting response must contain a string `data` field. That
+  formatted expression is returned as `normalizedExpression`.
 
-Validation calls have a bounded timeout and diagnostics intentionally omit
-backend response bodies, request URLs and credentials. A successful parser
-response confirms syntax acceptance only; it does not prove that referenced
-metrics, labels, streams or traces exist in a tenant.
-Providers may optionally implement the core `QueryValidationProvider`
-interface. The provider registry dispatches validation using the same explicit
-provider ID or primary-provider alias used for query routing.
+Prometheus' `/api/v1/parse_query` endpoint is explicitly experimental and
+intended for the Prometheus web UI. Tarsius deliberately uses the documented
+`/api/v1/format_query` endpoint instead, avoiding dependence on the unstable
+AST response. Neither formatter evaluates the expression against telemetry
+data. The endpoints' presence should still be verified against the actual
+deployed service during onboarding and CI because API gateways and compatible
+implementations may differ.
 
-Validation is separate from telemetry query execution:
+Validation confirms syntax acceptance only. It does not prove that referenced
+metrics, labels, log streams or traces exist for a tenant.
 
-- Prometheus uses `POST /api/v1/parse_query` to parse PromQL into an AST.
-  Prometheus documents this endpoint as experimental and intended for its own
-  UI; availability and response compatibility depend on the deployed backend.
-- Loki uses `POST /loki/api/v1/format_query`. Loki documents that invalid
-  LogQL is rejected and valid expressions are formatted, without executing a
-  log query.
-- Tempo accepts an optional injected `TraceQLValidator`, which must be a local,
-  syntax-only parser. Without one, validation remains `unsupported`. The
-  adapter never sends a validation expression to Tempo's `/api/search`
-  endpoint.
-
-The shared HTTP adapter maps parser rejection (HTTP 400/422) to `invalid`,
-missing endpoints (HTTP 404/405) to `unsupported`, and transport/server or
-unexpected response failures to `unavailable`. Successful parser responses
-are `valid`; Loki's formatted expression is returned as
-`normalizedExpression`. Backend response bodies are not copied into
-diagnostics.
-
-Validation checks syntax only. It does not prove that referenced metrics,
-labels, log streams or tenant data exist. A TraceQL parser can be supplied by
-an integration package without adding a parser dependency to the provider
-package:
+A local TraceQL parser can be supplied without adding parser dependencies to
+this package:
 
     final tempo = TempoProvider(
       config,
       traceQLValidator: (expression) async {
-        // Invoke a local TraceQL parser here; do not call Tempo search APIs.
+        // Invoke a local TraceQL parser; never call Tempo search APIs here.
         return localParser.validate(expression);
       },
     );
 
-The callback returns `QueryValidationResult`; parser syntax errors should map
-to `invalid`, while parser initialization/runtime failures should map to
-`unavailable`. Keep parser-specific dependencies outside this package so the
-Tempo adapter remains lightweight and version-neutral. Prometheus-compatible services may
-not expose the experimental parser endpoint; this is reported as
-`unsupported`, not as a syntax error.
+The callback returns `QueryValidationResult`; syntax errors map to
+`invalid`, while parser initialization/runtime failures map to
+`unavailable`. The adapter never sends validation expressions to Tempo's
+`/api/search` endpoint.
 
 ## Request-scoped HTTP cancellation
 
 Prometheus, Loki and Tempo expose context-aware query methods accepting
-`ProviderExecutionContext`. The shared transport uses `http.AbortableRequest`
-to abort only the individual upstream request. It does not close an injected
-or shared HTTP client.
+`ProviderExecutionContext`. The shared transport uses
+`http.AbortableRequest` to abort only the individual upstream request. It does
+not close an injected or shared HTTP client.
 
 For gateway integrations, wrap the concrete adapter with
 `GatewayPrometheusProviderAdapter`, `GatewayLokiProviderAdapter` or
