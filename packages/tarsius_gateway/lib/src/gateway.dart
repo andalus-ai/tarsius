@@ -44,6 +44,35 @@ abstract interface class GatewayExecutionAuthorizationGuard {
   });
 }
 
+/// Why a gateway execution was cancelled.
+enum GatewayCancellationReason {
+  caller,
+  clientDisconnected,
+  administrative,
+  deadlineExceeded,
+}
+
+/// Redacted lifecycle observation. It deliberately excludes principal IDs,
+/// scopes, provider IDs, query text, credentials and provider error details.
+class GatewayExecutionObservation {
+  const GatewayExecutionObservation({
+    required this.outcome,
+    required this.duration,
+    this.reasonCode,
+    this.cancellationReason,
+  });
+
+  final String outcome;
+  final Duration duration;
+  final String? reasonCode;
+  final GatewayCancellationReason? cancellationReason;
+}
+
+/// Optional sink for low-cardinality execution lifecycle telemetry.
+abstract interface class GatewayExecutionObserver {
+  Future<void> observe(GatewayExecutionObservation observation);
+}
+
 /// Per-query execution metadata passed to providers that opt into
 /// cooperative cancellation. A provider should stop work when [cancellation]
 /// emits or when [deadline] is reached, and release any acquired resources.
@@ -60,7 +89,7 @@ class GatewayExecutionContext {
   final StreamController<void> _cancellation =
       StreamController<void>.broadcast();
   final Completer<void> _cancelled = Completer<void>();
-  bool _isCancelled = false;
+  bool _isCancelled = false;\n  GatewayCancellationReason? _cancellationReason;\n  GatewayCancellationReason? get cancellationReason => _cancellationReason;
 
   Stream<void> get cancellation => _cancellation.stream;
   Future<void> get whenCancelled => _cancelled.future;
@@ -219,7 +248,7 @@ class MonitoringQueryGateway {
             PrincipalConcurrencyLimiter(
               maxConcurrent: policy.maxConcurrentPerPrincipal,
             ),
-        _clock = clock ?? DateTime.now;
+        _clock = clock ?? DateTime.now,\n        _observer = observer;
 
   final GatewayAuthenticator _authenticator;
   final ScopedProviderResolver _providers;
