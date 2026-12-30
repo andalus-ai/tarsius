@@ -14,9 +14,30 @@ Telemetry provider adapters and provider resolution for TARSIUS.
 
 Providers may optionally implement the core `QueryValidationProvider`
 interface. The provider registry dispatches validation using the same explicit
-provider ID or primary-provider alias used for query routing. Validation is
-separate from query execution; built-in adapters report unsupported until a
-reliable non-executing validator exists.
+provider ID or primary-provider alias used for query routing.
+
+Validation is separate from telemetry query execution:
+
+- Prometheus uses `POST /api/v1/parse_query` to parse PromQL into an AST.
+  Prometheus documents this endpoint as experimental and intended for its own
+  UI; availability and response compatibility depend on the deployed backend.
+- Loki uses `POST /loki/api/v1/format_query`. Loki documents that invalid
+  LogQL is rejected and valid expressions are formatted, without executing a
+  log query.
+- Tempo remains `unsupported` until a documented, non-executing TraceQL
+  parser endpoint is available.
+
+The shared HTTP adapter maps parser rejection (HTTP 400/422) to `invalid`,
+missing endpoints (HTTP 404/405) to `unsupported`, and transport/server or
+unexpected response failures to `unavailable`. Successful parser responses
+are `valid`; Loki's formatted expression is returned as
+`normalizedExpression`. Backend response bodies are not copied into
+diagnostics.
+
+Validation checks syntax only. It does not prove that referenced metrics,
+labels, log streams or tenant data exist. Prometheus-compatible services may
+not expose the experimental parser endpoint; this is reported as
+`unsupported`, not as a syntax error.
 
 ## Request-scoped HTTP cancellation
 

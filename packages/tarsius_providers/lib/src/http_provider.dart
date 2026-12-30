@@ -33,6 +33,69 @@ abstract class HttpTelemetryProvider implements TelemetryProvider {
           'Authorization': 'Bearer ${config.bearerToken}',
       };
 
+  /// Calls a provider's non-executing syntax endpoint.
+  ///
+  /// Response bodies are never copied into diagnostics because they can
+  /// contain query fragments, tenant identifiers or proxy details.
+  Future<QueryValidationResult> validateWithEndpoint(
+    String path,
+    String expression, {
+    required bool responseHasFormattedExpression,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            buildUri(path),
+            headers: {
+              ..._headers,
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: {'query': expression},
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 404 || response.statusCode == 405) {
+        return QueryValidationResult.unsupported(
+          'The configured backend does not expose its query parser endpoint.',
+        );
+      }
+      if (response.statusCode == 400 || response.statusCode == 422) {
+        return QueryValidationResult.invalid([
+          'The backend rejected the query expression.',
+        ]);
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return QueryValidationResult.unavailable(
+          'The backend query validator returned HTTP ${response.statusCode}.',
+        );
+      }
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic> ||
+          decoded['status'] != 'success' ||
+          !decoded.containsKey('data')) {
+        return QueryValidationResult.unavailable(
+          'The backend returned an unrecognized query validation response.',
+        );
+      }
+      final normalized = responseHasFormattedExpression &&
+              decoded['data'] is String
+          ? decoded['data'] as String
+          : null;
+      return QueryValidationResult.valid(
+        normalizedExpression: normalized,
+      );
+    } on FormatException {
+      return QueryValidationResult.unavailable(
+        'The backend returned malformed validation data.',
+      );
+    } catch (_) {
+      return QueryValidationResult.unavailable(
+        'The backend query validator could not be reached.',
+      );
+    }
+  }
+
   Future<String> getText(String path, [Map<String, String>? query]) =>
       _getText(path, query);
 
