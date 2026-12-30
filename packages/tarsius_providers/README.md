@@ -24,40 +24,31 @@ final result = await registry.validateQuery(
     expression: 'up',
   ),
 );
-
-switch (result.status) {
-  case QueryValidationStatus.valid:
-    // The provider accepted the expression.
-    break;
-  case QueryValidationStatus.invalid:
-    // Provider diagnostics explain the syntax/semantic problem.
-    break;
-  case QueryValidationStatus.unsupported:
-    // No validator is implemented by this adapter.
-    break;
-  case QueryValidationStatus.unavailable:
-    // A validator exists but could not complete its check.
-    break;
-}
 ```
 
-Validation is deliberately separate from telemetry query execution. The
-registry does not run a query as a syntax check, and it does not infer validity
-from provider connectivity or capability support. An adapter without the
-optional interface returns `unsupported`; transient validation failures
-should return `unavailable`. Neither state should be treated as an invalid
-expression.
+Validation is deliberately separate from telemetry query execution:
 
-The built-in Prometheus, Loki and Tempo adapters currently expose query
-execution but do not claim to parse PromQL, LogQL or TraceQL. They therefore
-remain `unsupported` until a reliable, non-executing validation mechanism is
-implemented. This avoids treating a successful data query as a syntax check or
-introducing incomplete hand-written parsers.
+- Prometheus uses `POST /api/v1/parse_query` to parse PromQL into an AST.
+  This endpoint is documented by Prometheus as experimental and intended for
+  its own UI; availability and response compatibility therefore depend on the
+  deployed Prometheus-compatible backend.
+- Loki uses `POST /loki/api/v1/format_query`. Loki documents this endpoint as
+  returning an error for invalid LogQL and otherwise returning a formatted
+  expression. It parses/formats the expression without running a log query.
+- Tempo remains `unsupported`: the current adapter has no documented,
+  non-executing TraceQL parser endpoint to call.
 
-Validation requests intentionally contain only signal kind and expression.
-Provider credentials and tenant authorization context are not copied into the
-request or diagnostics. Remote adapters must use their configured credentials
-securely and avoid returning secrets in diagnostic messages.
+The shared HTTP adapter maps parser rejection (HTTP 400/422) to `invalid`,
+missing endpoints (HTTP 404/405) to `unsupported`, and transport/server or
+unexpected response failures to `unavailable`. Successful parser responses
+are `valid`; Loki's formatted expression is returned as
+`normalizedExpression`. Backend response bodies are not copied into
+diagnostics, and validation diagnostics do not include credentials.
+
+The Prometheus parser endpoint is experimental. Deployments should treat
+`unsupported` as an explicit compatibility limitation rather than assuming
+that every Prometheus-compatible service implements it. Validation does not
+prove that referenced metrics, labels, log streams, or tenant data exist.
 
 ## Development
 
