@@ -1,6 +1,3 @@
-import 'dart:convert';
-
-import 'package:http/http.dart' as http;
 import 'package:tarsius_core/tarsius_core.dart';
 
 import 'errors.dart';
@@ -35,74 +32,6 @@ class LokiProvider extends HttpTelemetryProvider
 
   @override
   Future<void> probe() => getText('/ready');
-
-  /// Uses Loki's formatting/parser endpoint without running a log query.
-  @override
-  Future<QueryValidationResult> validateQuery(
-    QueryValidationRequest request,
-  ) async {
-    if (request.kind != SignalKind.logs) {
-      return QueryValidationResult.invalid([
-        'Loki validates log expressions only.',
-      ]);
-    }
-    if (request.expression.trim().isEmpty) {
-      return QueryValidationResult.invalid(['Query expression is empty.']);
-    }
-
-    try {
-      final response = await getValidationResponse(
-        '/loki/api/v1/format_query',
-        {'query': request.expression},
-      );
-      if (response.statusCode == 404 ||
-          response.statusCode == 405 ||
-          response.statusCode == 501) {
-        return QueryValidationResult.unsupported(
-          'This Loki server does not expose its query formatter endpoint.',
-        );
-      }
-      if (response.statusCode == 400 || response.statusCode == 422) {
-        return QueryValidationResult.invalid([
-          'Loki rejected the LogQL expression.',
-        ]);
-      }
-      if (response.statusCode == 401 || response.statusCode == 403) {
-        return QueryValidationResult.unavailable(
-          'Loki query validation is not authorized.',
-        );
-      }
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        return QueryValidationResult.unavailable(
-          'Loki query validation returned HTTP ${response.statusCode}.',
-        );
-      }
-
-      final decoded = jsonDecode(response.body);
-      if (decoded is! Map<String, dynamic> ||
-          decoded['status'] != 'success' ||
-          decoded['data'] is! String) {
-        return QueryValidationResult.unavailable(
-          'Loki returned an unexpected validation response.',
-        );
-      }
-      return QueryValidationResult.valid(
-        normalizedExpression: decoded['data'] as String,
-      );
-    } on FormatException {
-      return QueryValidationResult.unavailable(
-        'Loki returned an unreadable validation response.',
-      );
-    } on http.ClientException {
-      return QueryValidationResult.unavailable(
-        'Loki query validation is unreachable.',
-      );
-    } catch (_) {
-      return QueryValidationResult.unavailable(
-        'Loki query validation is unavailable.',
-      );
-    }
-  }
 
   @override
   Future<LogsResult> queryLogs(LogsQuery query) => _queryLogs(query, null);
