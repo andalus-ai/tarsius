@@ -503,6 +503,7 @@ class MonitoringQueryGateway {
     required LogsQuery query,
     String? providerId,
     Stream<void>? cancellation,
+    GatewayCancellationReason cancellationReason = GatewayCancellationReason.caller,
   }) async {
     final principal = await _principal(bearerToken);
     _validateScope(scope);
@@ -518,6 +519,7 @@ class MonitoringQueryGateway {
       scope: scope,
       providerId: providerId,
       cancellation: cancellation,
+      cancellationReason: cancellationReason,
       action: (context) async {
         final provider = await _providers.logs(scope, providerId);
         await _checkExecutionAuthorization(
@@ -541,6 +543,7 @@ class MonitoringQueryGateway {
     required TracesQuery query,
     String? providerId,
     Stream<void>? cancellation,
+    GatewayCancellationReason cancellationReason = GatewayCancellationReason.caller,
   }) async {
     final principal = await _principal(bearerToken);
     _validateScope(scope);
