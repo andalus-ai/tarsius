@@ -18,7 +18,6 @@ abstract class HttpTelemetryProvider implements TelemetryProvider {
   final http.Client _client;
   final bool _ownsClient;
 
-  /// Cheap request that proves the backend is reachable.
   Future<void> probe();
 
   Uri buildUri(String path, [Map<String, String>? query]) {
@@ -33,22 +32,8 @@ abstract class HttpTelemetryProvider implements TelemetryProvider {
           'Authorization': 'Bearer ${config.bearerToken}',
       };
 
-  /// Sends a bounded, non-executing provider validation request.
-  ///
-  /// The response is returned without normal query error mapping so adapters
-  /// can distinguish unsupported endpoints from invalid expressions. Callers
-  /// must never include response bodies or request URLs in diagnostics.
-  Future<http.Response> getValidationResponse(
-    String path,
-    Map<String, String> query,
-  ) =>
-      _client
-          .get(buildUri(path, query), headers: _headers)
-          .timeout(const Duration(seconds: 8));
-  /// Calls a provider's non-executing syntax endpoint.
-  ///
-  /// Response bodies are never copied into diagnostics because they can
-  /// contain query fragments, tenant identifiers or proxy details.
+  /// Calls a provider's bounded, non-executing syntax/formatting endpoint.
+  /// Response bodies, URLs and credentials are never copied to diagnostics.
   Future<QueryValidationResult> validateWithEndpoint(
     String path,
     String expression, {
@@ -66,15 +51,22 @@ abstract class HttpTelemetryProvider implements TelemetryProvider {
           )
           .timeout(const Duration(seconds: 15));
 
-      if (response.statusCode == 404 || response.statusCode == 405) {
+      if (response.statusCode == 404 ||
+          response.statusCode == 405 ||
+          response.statusCode == 501) {
         return QueryValidationResult.unsupported(
-          'The configured backend does not expose its query parser endpoint.',
+          'The configured backend does not expose its query validation endpoint.',
         );
       }
       if (response.statusCode == 400 || response.statusCode == 422) {
         return QueryValidationResult.invalid([
           'The backend rejected the query expression.',
         ]);
+      }
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        return QueryValidationResult.unavailable(
+          'The backend query validator is not authorized.',
+        );
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         return QueryValidationResult.unavailable(
@@ -85,17 +77,16 @@ abstract class HttpTelemetryProvider implements TelemetryProvider {
       final decoded = jsonDecode(response.body);
       if (decoded is! Map<String, dynamic> ||
           decoded['status'] != 'success' ||
-          !decoded.containsKey('data')) {
+          !decoded.containsKey('data') ||
+          (responseHasFormattedExpression && decoded['data'] is! String)) {
         return QueryValidationResult.unavailable(
           'The backend returned an unrecognized query validation response.',
         );
       }
-      final normalized = responseHasFormattedExpression &&
-              decoded['data'] is String
-          ? decoded['data'] as String
-          : null;
       return QueryValidationResult.valid(
-        normalizedExpression: normalized,
+        normalizedExpression: responseHasFormattedExpression
+            ? decoded['data'] as String
+            : null,
       );
     } on FormatException {
       return QueryValidationResult.unavailable(
@@ -111,8 +102,6 @@ abstract class HttpTelemetryProvider implements TelemetryProvider {
   Future<String> getText(String path, [Map<String, String>? query]) =>
       _getText(path, query);
 
-  /// Sends a request that can be aborted independently of other requests made
-  /// through the shared client. Never closes the client to cancel one query.
   Future<String> getTextWithContext(
     String path,
     ProviderExecutionContext context, [
@@ -175,17 +164,15 @@ abstract class HttpTelemetryProvider implements TelemetryProvider {
   Future<Map<String, dynamic>> getJson(
     String path, [
     Map<String, String>? query,
-  ]) async {
-    return _decodeJson(await getText(path, query));
-  }
+  ]) async =>
+      _decodeJson(await getText(path, query));
 
   Future<Map<String, dynamic>> getJsonWithContext(
     String path,
     ProviderExecutionContext context, [
     Map<String, String>? query,
-  ]) async {
-    return _decodeJson(await getTextWithContext(path, context, query));
-  }
+  ]) async =>
+      _decodeJson(await getTextWithContext(path, context, query));
 
   Map<String, dynamic> _decodeJson(String body) {
     final decoded = jsonDecode(body);
