@@ -213,45 +213,45 @@ void main() {
   test(
     'observes redacted cancellation reason and elapsed duration',
     () async {
-    final provider = _CancellableMetrics();
-    final cancellation = StreamController<void>();
-    final observer = _RecordingObserver();
-    final observedGateway = MonitoringQueryGateway(
-      authenticator: FakeAuthenticator(principalFor(scope)),
-      providers: _CancellableResolver(provider),
-      audit: audit,
-      observer: observer,
-      clock: () => DateTime.now().toUtc(),
-    );
+      final provider = _CancellableMetrics();
+      final cancellation = StreamController<void>();
+      final observer = _RecordingObserver();
+      final observedGateway = MonitoringQueryGateway(
+        authenticator: FakeAuthenticator(principalFor(scope)),
+        providers: _CancellableResolver(provider),
+        audit: audit,
+        observer: observer,
+        clock: () => DateTime.now().toUtc(),
+      );
 
-    final request = observedGateway.queryMetrics(
-      bearerToken: 'valid',
-      scope: scope,
-      cancellation: cancellation.stream,
-      cancellationReason: GatewayCancellationReason.clientDisconnected,
-      query: MetricsQuery(
-        expression: 'sensitive-query-must-not-be-recorded',
-        range: TimeRange(
-          from: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
-          to: DateTime.now().toUtc(),
+      final request = observedGateway.queryMetrics(
+        bearerToken: 'valid',
+        scope: scope,
+        cancellation: cancellation.stream,
+        cancellationReason: GatewayCancellationReason.clientDisconnected,
+        query: MetricsQuery(
+          expression: 'sensitive-query-must-not-be-recorded',
+          range: TimeRange(
+            from: DateTime.now().toUtc().subtract(const Duration(minutes: 1)),
+            to: DateTime.now().toUtc(),
+          ),
+          step: const Duration(seconds: 15),
         ),
-        step: const Duration(seconds: 15),
-      ),
-    );
-    await provider.started.future;
-    cancellation.add(null);
-    await expectLater(request, throwsA(isA<GatewayException>()));
-    await provider.cancelled.future;
+      );
+      await provider.started.future;
+      cancellation.add(null);
+      await expectLater(request, throwsA(isA<GatewayException>()));
+      await provider.cancelled.future;
 
-    final observation = observer.observations.single;
-    expect(
-      observation.cancellationReason,
-      GatewayCancellationReason.clientDisconnected,
-    );
-    expect(observation.reasonCode, 'query_cancelled');
-    expect(observation.duration, greaterThanOrEqualTo(Duration.zero));
-    expect(observation.toString(), isNot(contains('sensitive-query')));
-    await cancellation.close();
+      final observation = observer.observations.single;
+      expect(
+        observation.cancellationReason,
+        GatewayCancellationReason.clientDisconnected,
+      );
+      expect(observation.reasonCode, 'query_cancelled');
+      expect(observation.duration, greaterThanOrEqualTo(Duration.zero));
+      expect(observation.toString(), isNot(contains('sensitive-query')));
+      await cancellation.close();
     },
   );
 
