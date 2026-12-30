@@ -5,11 +5,30 @@ import 'http_provider.dart';
 import 'time_util.dart';
 import 'provider_execution_context.dart';
 
-class LokiProvider extends HttpTelemetryProvider implements LogsProvider {
+class LokiProvider extends HttpTelemetryProvider
+    implements LogsProvider, QueryValidationProvider {
   LokiProvider(super.config, {super.client});
 
   @override
   Set<ProviderCapability> get capabilities => {ProviderCapability.logs};
+
+  /// Loki's formatter parses LogQL and rejects invalid expressions without
+  /// evaluating them against stored log data.
+  @override
+  Future<QueryValidationResult> validateQuery(
+    QueryValidationRequest request,
+  ) {
+    if (request.kind != SignalKind.logs) {
+      return Future.value(QueryValidationResult.unsupported(
+        'Loki validates log expressions only.',
+      ));
+    }
+    return validateWithEndpoint(
+      '/loki/api/v1/format_query',
+      request.expression,
+      responseHasFormattedExpression: true,
+    );
+  }
 
   @override
   Future<void> probe() => getText('/ready');
