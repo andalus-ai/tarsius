@@ -107,7 +107,9 @@ class GatewayExecutionContext {
     }
   }
 
-  void _cancel([GatewayCancellationReason reason = GatewayCancellationReason.caller]) {
+  void _cancel([
+    GatewayCancellationReason reason = GatewayCancellationReason.caller,
+  ]) {
     if (_isCancelled) return;
     _isCancelled = true;
     _cancellationReason = reason;
@@ -353,7 +355,8 @@ class MonitoringQueryGateway {
     required String? providerId,
     required Future<T> Function(GatewayExecutionContext context) action,
     Stream<void>? cancellation,
-    GatewayCancellationReason cancellationReason = GatewayCancellationReason.caller,
+    GatewayCancellationReason cancellationReason =
+        GatewayCancellationReason.caller,
   }) async {
     final started = _clock().toUtc();
     final stopwatch = Stopwatch()..start();
@@ -437,7 +440,7 @@ class MonitoringQueryGateway {
               cancellationReason: context.cancellationReason,
             ),
           );
-        } on Exception {
+        } on Object {
           // Telemetry must never change the query result or audit outcome.
         }
       }
