@@ -44,6 +44,35 @@ abstract interface class GatewayExecutionAuthorizationGuard {
   });
 }
 
+/// Why a gateway execution was cancelled.
+enum GatewayCancellationReason {
+  caller,
+  clientDisconnected,
+  administrative,
+  deadlineExceeded,
+}
+
+/// Redacted lifecycle observation. It deliberately excludes principal IDs,
+/// scopes, provider IDs, query text, credentials and provider error details.
+class GatewayExecutionObservation {
+  const GatewayExecutionObservation({
+    required this.outcome,
+    required this.duration,
+    this.reasonCode,
+    this.cancellationReason,
+  });
+
+  final String outcome;
+  final Duration duration;
+  final String? reasonCode;
+  final GatewayCancellationReason? cancellationReason;
+}
+
+/// Optional sink for low-cardinality execution lifecycle telemetry.
+abstract interface class GatewayExecutionObserver {
+  Future<void> observe(GatewayExecutionObservation observation);
+}
+
 /// Per-query execution metadata passed to providers that opt into
 /// cooperative cancellation. A provider should stop work when [cancellation]
 /// emits or when [deadline] is reached, and release any acquired resources.
@@ -61,6 +90,8 @@ class GatewayExecutionContext {
       StreamController<void>.broadcast();
   final Completer<void> _cancelled = Completer<void>();
   bool _isCancelled = false;
+  GatewayCancellationReason? _cancellationReason;
+  GatewayCancellationReason? get cancellationReason => _cancellationReason;
 
   Stream<void> get cancellation => _cancellation.stream;
   Future<void> get whenCancelled => _cancelled.future;
@@ -76,9 +107,12 @@ class GatewayExecutionContext {
     }
   }
 
-  void _cancel() {
+  void _cancel([
+    GatewayCancellationReason reason = GatewayCancellationReason.caller,
+  ]) {
     if (_isCancelled) return;
     _isCancelled = true;
+    _cancellationReason = reason;
     _cancelled.complete();
     _cancellation.add(null);
     _cancellation.close();
@@ -210,6 +244,7 @@ class MonitoringQueryGateway {
     GatewayPolicy policy = const GatewayPolicy(),
     PrincipalConcurrencyLimiter? limiter,
     DateTime Function()? clock,
+    GatewayExecutionObserver? observer,
   })  : _authenticator = authenticator,
         _providers = providers,
         _audit = audit,
@@ -219,7 +254,8 @@ class MonitoringQueryGateway {
             PrincipalConcurrencyLimiter(
               maxConcurrent: policy.maxConcurrentPerPrincipal,
             ),
-        _clock = clock ?? DateTime.now;
+        _clock = clock ?? DateTime.now,
+        _observer = observer;
 
   final GatewayAuthenticator _authenticator;
   final ScopedProviderResolver _providers;
@@ -228,6 +264,7 @@ class MonitoringQueryGateway {
   final GatewayPolicy _policy;
   final PrincipalConcurrencyLimiter _limiter;
   final DateTime Function() _clock;
+  final GatewayExecutionObserver? _observer;
 
   Future<Principal> _principal(String bearerToken) async {
     if (bearerToken.trim().isEmpty) {
@@ -318,8 +355,11 @@ class MonitoringQueryGateway {
     required String? providerId,
     required Future<T> Function(GatewayExecutionContext context) action,
     Stream<void>? cancellation,
+    GatewayCancellationReason cancellationReason =
+        GatewayCancellationReason.caller,
   }) async {
     final started = _clock().toUtc();
+    final stopwatch = Stopwatch()..start();
     String outcome = 'denied';
     String? reason;
     final context = GatewayExecutionContext._(
@@ -327,8 +367,8 @@ class MonitoringQueryGateway {
       _clock,
     );
     final cancellationSubscription = cancellation?.listen(
-      (_) => context._cancel(),
-      onError: (_) => context._cancel(),
+      (_) => context._cancel(cancellationReason),
+      onError: (_) => context._cancel(cancellationReason),
     );
     try {
       _authorize(principal, permission, scope);
@@ -370,7 +410,7 @@ class MonitoringQueryGateway {
       outcome = 'success';
       return result;
     } on TimeoutException {
-      context._cancel();
+      context._cancel(GatewayCancellationReason.deadlineExceeded);
       reason = 'upstream_timeout';
       throw const GatewayException('upstream_timeout', 504);
     } on GatewayException catch (e) {
@@ -388,6 +428,22 @@ class MonitoringQueryGateway {
     } finally {
       await cancellationSubscription?.cancel();
       context._finish();
+      stopwatch.stop();
+      final observer = _observer;
+      if (observer != null) {
+        try {
+          await observer.observe(
+            GatewayExecutionObservation(
+              outcome: outcome,
+              reasonCode: reason,
+              duration: stopwatch.elapsed,
+              cancellationReason: context.cancellationReason,
+            ),
+          );
+        } on Object {
+          // Telemetry must never change the query result or audit outcome.
+        }
+      }
       await _audit.record(
         GatewayAuditRecord(
           actorId: principal.id,
@@ -408,6 +464,7 @@ class MonitoringQueryGateway {
     required MetricsQuery query,
     String? providerId,
     Stream<void>? cancellation,
+    GatewayCancellationReason cancellationReason = GatewayCancellationReason.caller,
   }) async {
     final principal = await _principal(bearerToken);
     _validateScope(scope);
@@ -425,6 +482,7 @@ class MonitoringQueryGateway {
       scope: scope,
       providerId: providerId,
       cancellation: cancellation,
+      cancellationReason: cancellationReason,
       action: (context) async {
         final provider = await _providers.metrics(scope, providerId);
         await _checkExecutionAuthorization(
@@ -448,6 +506,7 @@ class MonitoringQueryGateway {
     required LogsQuery query,
     String? providerId,
     Stream<void>? cancellation,
+    GatewayCancellationReason cancellationReason = GatewayCancellationReason.caller,
   }) async {
     final principal = await _principal(bearerToken);
     _validateScope(scope);
@@ -463,6 +522,7 @@ class MonitoringQueryGateway {
       scope: scope,
       providerId: providerId,
       cancellation: cancellation,
+      cancellationReason: cancellationReason,
       action: (context) async {
         final provider = await _providers.logs(scope, providerId);
         await _checkExecutionAuthorization(
@@ -486,6 +546,7 @@ class MonitoringQueryGateway {
     required TracesQuery query,
     String? providerId,
     Stream<void>? cancellation,
+    GatewayCancellationReason cancellationReason = GatewayCancellationReason.caller,
   }) async {
     final principal = await _principal(bearerToken);
     _validateScope(scope);
@@ -501,6 +562,7 @@ class MonitoringQueryGateway {
       scope: scope,
       providerId: providerId,
       cancellation: cancellation,
+      cancellationReason: cancellationReason,
       action: (context) async {
         final provider = await _providers.traces(scope, providerId);
         await _checkExecutionAuthorization(
