@@ -33,7 +33,16 @@ Providers can opt into cooperative cancellation by implementing
 `CancellableMetricsProvider`, `CancellableLogsProvider`, or
 `CancellableTracesProvider` and honoring both the cancellation signal and
 the deadline. The gateway signals cancellation when the caller cancels or the
-request timeout expires, and stops waiting for the provider result.
+request timeout expires, and stops waiting for the provider result. Hosts may
+classify a supplied signal as `caller`, `clientDisconnected`, or
+`administrative` using `cancellationReason`; deadline expiry is classified
+internally as `deadlineExceeded`.
+
+An optional `GatewayExecutionObserver` receives a redacted outcome, reason code,
+cancellation reason and elapsed duration. It deliberately receives no principal,
+scope, provider, query, credential or raw provider-error data. Observer failures
+are isolated from query results. The observer is a telemetry hook, not a durable
+audit sink; use `GatewayAuditSink` for audit records.
 
 Existing providers remain compatible and continue through their original
 query methods. See the [provider execution context contract](../../docs/architecture/gateway-provider-execution-context.md) for adapter requirements and guarantees. They cannot be forcibly stopped by this SPI: cancellation only
