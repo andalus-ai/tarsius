@@ -5,11 +5,28 @@ import 'http_provider.dart';
 import 'time_util.dart';
 
 class PrometheusProvider extends HttpTelemetryProvider
-    implements MetricsProvider {
+    implements MetricsProvider, QueryValidationProvider {
   PrometheusProvider(super.config, {super.client});
 
   @override
   Set<ProviderCapability> get capabilities => {ProviderCapability.metrics};
+
+  /// Uses Prometheus' experimental parse_query endpoint; no metric query runs.
+  @override
+  Future<QueryValidationResult> validateQuery(
+    QueryValidationRequest request,
+  ) {
+    if (request.kind != SignalKind.metrics) {
+      return Future.value(QueryValidationResult.unsupported(
+        'Prometheus validates metric expressions only.',
+      ));
+    }
+    return validateWithEndpoint(
+      '/api/v1/parse_query',
+      request.expression,
+      responseHasFormattedExpression: false,
+    );
+  }
 
   @override
   Future<void> probe() => getText('/-/healthy');
