@@ -24,8 +24,10 @@ Validation is separate from telemetry query execution:
 - Loki uses `POST /loki/api/v1/format_query`. Loki documents that invalid
   LogQL is rejected and valid expressions are formatted, without executing a
   log query.
-- Tempo remains `unsupported` until a documented, non-executing TraceQL
-  parser endpoint is available.
+- Tempo accepts an optional injected `TraceQLValidator`, which must be a local,
+  syntax-only parser. Without one, validation remains `unsupported`. The
+  adapter never sends a validation expression to Tempo's `/api/search`
+  endpoint.
 
 The shared HTTP adapter maps parser rejection (HTTP 400/422) to `invalid`,
 missing endpoints (HTTP 404/405) to `unsupported`, and transport/server or
@@ -35,7 +37,22 @@ are `valid`; Loki's formatted expression is returned as
 diagnostics.
 
 Validation checks syntax only. It does not prove that referenced metrics,
-labels, log streams or tenant data exist. Prometheus-compatible services may
+labels, log streams or tenant data exist. A TraceQL parser can be supplied by
+an integration package without adding a parser dependency to the provider
+package:
+
+    final tempo = TempoProvider(
+      config,
+      traceQLValidator: (expression) async {
+        // Invoke a local TraceQL parser here; do not call Tempo search APIs.
+        return localParser.validate(expression);
+      },
+    );
+
+The callback returns `QueryValidationResult`; parser syntax errors should map
+to `invalid`, while parser initialization/runtime failures should map to
+`unavailable`. Keep parser-specific dependencies outside this package so the
+Tempo adapter remains lightweight and version-neutral. Prometheus-compatible services may
 not expose the experimental parser endpoint; this is reported as
 `unsupported`, not as a syntax error.
 
