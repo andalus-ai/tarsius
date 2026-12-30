@@ -12,6 +12,26 @@ Telemetry provider adapters and provider resolution for TARSIUS.
 
 ## Provider query validation
 
+The core `QueryValidationProvider` capability is optional and is dispatched by
+the registry using the same explicit provider ID or primary-provider alias as
+query routing. Validation must not execute telemetry queries.
+
+- **Prometheus:** calls the non-executing `/api/v1/parse_query` endpoint. The
+  Prometheus documentation marks this endpoint experimental and intended for
+  its own UI, so availability and response shape may vary by server version.
+  Servers that do not expose it report `unsupported`; parser rejections report
+  `invalid`; authorization and transient failures report `unavailable`.
+- **Loki:** calls `/loki/api/v1/format_query` to parse and normalize LogQL without
+  running a log query. Older servers without this endpoint report
+  `unsupported`.
+- **Tempo:** remains `unsupported` until a supported non-executing TraceQL
+  parser/validation endpoint is available. The adapter deliberately does not
+  run a trace search to infer syntax validity.
+
+Validation calls have a bounded timeout and diagnostics intentionally omit
+backend response bodies, request URLs and credentials. A successful parser
+response confirms syntax acceptance only; it does not prove that referenced
+metrics, labels, streams or traces exist in a tenant.
 Providers may optionally implement the core `QueryValidationProvider`
 interface. The provider registry dispatches validation using the same explicit
 provider ID or primary-provider alias used for query routing.
