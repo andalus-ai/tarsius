@@ -1,6 +1,3 @@
-import 'dart:convert';
-
-import 'package:http/http.dart' as http;
 import 'package:tarsius_core/tarsius_core.dart';
 
 import 'errors.dart';
@@ -34,84 +31,6 @@ class PrometheusProvider extends HttpTelemetryProvider
 
   @override
   Future<void> probe() => getText('/-/healthy');
-
-  /// Uses Prometheus' non-executing parse endpoint. Older servers that do not
-  /// expose it remain explicitly unsupported.
-  @override
-  Future<QueryValidationResult> validateQuery(
-    QueryValidationRequest request,
-  ) async {
-    if (request.kind != SignalKind.metrics) {
-      return QueryValidationResult.invalid([
-        'Prometheus validates metrics expressions only.',
-      ]);
-    }
-    if (request.expression.trim().isEmpty) {
-      return QueryValidationResult.invalid(['Query expression is empty.']);
-    }
-
-    try {
-      final response = await getValidationResponse(
-        '/api/v1/parse_query',
-        {'query': request.expression},
-      );
-      if (response.statusCode == 404 ||
-          response.statusCode == 405 ||
-          response.statusCode == 501) {
-        return QueryValidationResult.unsupported(
-          'This Prometheus server does not expose its query parser endpoint.',
-        );
-      }
-      if (response.statusCode == 400 || response.statusCode == 422) {
-        return QueryValidationResult.invalid([
-          'Prometheus rejected the PromQL expression.',
-        ]);
-      }
-      if (response.statusCode == 401 || response.statusCode == 403) {
-        return QueryValidationResult.unavailable(
-          'Prometheus query validation is not authorized.',
-        );
-      }
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        return QueryValidationResult.unavailable(
-          'Prometheus query validation returned HTTP ${response.statusCode}.',
-        );
-      }
-
-      final decoded = jsonDecode(response.body);
-      if (decoded is! Map<String, dynamic>) {
-        return QueryValidationResult.unavailable(
-          'Prometheus returned an unexpected validation response.',
-        );
-      }
-      if (decoded['status'] == 'success' && decoded.containsKey('data')) {
-        return QueryValidationResult.valid(
-          normalizedExpression: request.expression.trim(),
-        );
-      }
-      if (decoded['status'] == 'error' &&
-          decoded['errorType'] == 'bad_data') {
-        return QueryValidationResult.invalid([
-          'Prometheus rejected the PromQL expression.',
-        ]);
-      }
-      return QueryValidationResult.unavailable(
-        'Prometheus could not determine whether the expression is valid.',
-      );
-    } on FormatException {
-      return QueryValidationResult.unavailable(
-        'Prometheus returned an unreadable validation response.',
-      );
-    } on http.ClientException {
-      return QueryValidationResult.unavailable(
-        'Prometheus query validation is unreachable.',
-      );
-    } catch (_) {
-      return QueryValidationResult.unavailable(
-        'Prometheus query validation is unavailable.',
-      );
-    }
-  }
 
   @override
   Future<MetricsResult> queryMetrics(MetricsQuery query) =>
