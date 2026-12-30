@@ -1,10 +1,9 @@
 # Gateway Resource Store Contract
 
-Status: G6.4–G6.5 contract with an optional PostgreSQL reference adapter in
-`packages/tarsius_gateway_postgres`. Its schema and transactional store
-implementation are present; database integration CI is pending. It does not
-include an outbox delivery worker or a measured multi-replica revocation
-implementation.
+Status: G6.4–G6.5 contract with a verified optional PostgreSQL adapter in
+`packages/tarsius_gateway_postgres`. PostgreSQL 16 CI passes both migrations,
+formatting, analysis, and directory/resource/outbox integration tests. The
+adapter does not itself provide a measured multi-replica revocation bound.
 
 ## Ownership
 
@@ -121,11 +120,13 @@ A concrete adapter must prove:
 
 ## Delivery boundary
 
-G6.4 and G6.5 are implemented by the optional `tarsius_gateway_postgres`
-package: migration 001 defines the relational hierarchy, identity, grant,
-provider-binding and audit/outbox tables; the adapter implements transactional
-mutations, compare-and-set writes and one-statement authorization snapshots.
-The PostgreSQL integration suite is included in CI but must pass before the
-adapter is considered verified. The host still owns migration orchestration,
-connection lifecycle, outbox delivery/retention, backups, and its measured
-cross-replica revocation guarantee.
+G6.4 and G6.5 are implemented and verified by the optional
+`tarsius_gateway_postgres` package: migration 001 defines the relational
+hierarchy, identity, grant, provider-binding and immutable audit/outbox event
+tables; migration 002 adds separate leased delivery state. The adapter
+implements transactional mutations, compare-and-set writes, one-statement
+authorization snapshots, `SKIP LOCKED` batch claims, lease fencing, retry and
+dead-letter transitions. PostgreSQL 16 CI passes migration, formatting,
+analysis, and integration tests. The host still owns migration orchestration,
+connection lifecycle, publisher transport, scheduling, retention, backups,
+and its measured cross-replica revocation guarantee.

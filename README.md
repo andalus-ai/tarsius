@@ -23,7 +23,8 @@ Flutter app.
 | `packages/tarsius_gateway_oidc` | no | OIDC discovery and JWKS-backed JWT access-token authenticator |
 | `packages/tarsius_gateway_directory` | no | Persistent principal-directory service and external identity-link lifecycle over a host storage adapter |
 | `packages/tarsius_gateway_registry` | no | Tenant resource registry and gateway provider-scope enforcement over a host storage adapter |
-| `packages/tarsius_gateway_postgres` | no | Optional PostgreSQL stores, migrations and transactional audit/outbox for the gateway control plane |
+| `packages/tarsius_gateway_outbox` | no | Transport-neutral leased outbox dispatcher and delivery contracts |
+| `packages/tarsius_gateway_postgres` | no | Optional PostgreSQL stores, migrations and leased audit/outbox delivery state for the gateway control plane |
 | `packages/tarsius_gateway_shelf` | no | Optional Shelf HTTP binding for gateway routes |
 | `packages/tarsius_http_client` | no | Remote `MonitoringQueryClient` HTTP adapter |
 | `packages/tarsius_core` | no | Domain model, query contracts, provider & extension SPIs |
@@ -123,11 +124,21 @@ provider secrets, durable audit storage, and distributed quotas. These
 packages do not by themselves constitute a complete production BFF.
 
 `tarsius_gateway_directory` provides the storage-neutral principal-directory
-service and identity-link lifecycle. The host must implement its durable
-`GatewayDirectoryStore` with unique issuer/subject constraints, transactional
-audit/outbox writes, current grant snapshots, and cross-replica revocation
-semantics. It intentionally does not select a database or claim that a
-production persistence adapter is included.
+service and identity-link lifecycle. `tarsius_gateway_registry` provides the
+storage-neutral tenant resource registry. `tarsius_gateway_postgres` implements
+both store contracts with relational constraints, current grant snapshots,
+conditional revisions, and transactional audit/outbox writes. Its PostgreSQL 16
+CI workflow verifies both migrations, formatting, analysis, and integration
+tests. The host still owns pool lifecycle, credentials, TLS, backup/restore,
+and cross-replica revocation guarantees.
+
+`tarsius_gateway_outbox` provides a transport-neutral bounded dispatcher with
+lease fencing, capped retry/backoff, and dead-letter handling. The PostgreSQL
+adapter uses `FOR UPDATE SKIP LOCKED` and keeps immutable event facts separate
+from mutable delivery state. Delivery is at-least-once, so publishers and
+consumers must deduplicate by event ID. Hosts provide the publisher transport,
+scheduler, metrics/alerting, retention, and redrive authorization. See
+[Gateway Outbox Delivery](docs/architecture/gateway-outbox-delivery.md).
 
 `tarsius_gateway_registry` adds live resource-aware authorization. Configure `RegistryGatewayAuthorizationGuard` alongside `RegistryScopedProviderResolver` so scoped grants are checked against active resource anchors and target provider ownership is checked before provider resolution. Each registry validation uses one host-provided authorization snapshot for the full resource path and optional exact provider binding. G6.6 adds a final grant-and-provider revalidation after provider resolution and immediately before upstream query dispatch. A registry outage, denial, or checkpoint timeout fails closed; the checkpoint narrows but does not eliminate the revocation race and does not cancel already-dispatched work.
 

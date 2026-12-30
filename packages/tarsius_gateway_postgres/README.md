@@ -12,8 +12,11 @@ not imported by `tarsius_gateway`, the Flutter console, or embedded profiles.
   role assignments.
 - Persists organization → application → environment resources and exact-scope
   provider bindings with foreign keys.
-- Uses transactional writes, conditional revision updates, and a transactional
-  audit/outbox table.
+- Uses transactional writes, conditional revision updates, and immutable
+  audit/outbox event facts.
+- Implements the transport-neutral `GatewayOutboxStore` with concurrent
+  `SKIP LOCKED` claims, lease expiry/reclaim, fenced settlement, retry and
+  dead-letter delivery state.
 - Loads the resource hierarchy and optional provider binding with one SQL
   statement, giving the authorization decision one PostgreSQL statement
   snapshot.
@@ -30,6 +33,8 @@ Apply the versioned migration using your deployment migration process:
 ```sh
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
   -f packages/tarsius_gateway_postgres/migrations/001_gateway_control_plane.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \\
+  -f packages/tarsius_gateway_postgres/migrations/002_gateway_outbox_delivery.sql
 ```
 
 Create one pool for the application and share the adapter between the directory
@@ -55,8 +60,11 @@ await pool.close();
 ```
 
 The host owns pool lifecycle, credentials, TLS policy, migration orchestration,
-backup/restore, outbox delivery, and retention. Do not put database URLs or
-credentials in source control.
+backup/restore, publisher transport, dispatch scheduling, retention, and
+redrive authorization. `GatewayOutboxDispatcher` and `PostgresGatewayOutboxStore`
+provide the transport-neutral worker and PostgreSQL lease persistence; the host
+must still provide an idempotent publisher and downstream deduplication by
+immutable event ID. Do not put database URLs or credentials in source control.
 
 Provision an existing Tarsius principal explicitly through
 `store.provisionPrincipal(principal, actorId: ...)`. Identity links are never
@@ -78,8 +86,9 @@ trusted administrative authorization layer.
 - Resource and provider-binding updates use SQL compare-and-set conditions.
   Conflicts return `false` without writing an outbox event.
 - Each successful mutation and its redacted audit/outbox record commit in the
-  same transaction. The table is an outbox, not a delivery worker; consumers
-  must claim and publish events idempotently.
+  same transaction. The outbox event rows are immutable. Migration 002 stores mutable delivery
+  state separately, and an insert trigger creates the pending delivery record
+  atomically. Delivery is at-least-once; consumers must deduplicate by event ID.
 
 A single-statement authorization snapshot is internally consistent. This does
 not make a provider query and its authorization decision one distributed
@@ -90,7 +99,7 @@ revocation bound and use bounded query deadlines/cancellation.
 ## Tests
 
 The package integration suite requires `DATABASE_URL` pointing to an empty
-PostgreSQL 13+ database with migration 001 applied. It exercises transactional
+PostgreSQL 13+ database with migrations 001 and 002 applied. It exercises transactional
 rollback, unique identity links, compare-and-set races, hierarchy constraints,
 provider binding scope, and outbox atomicity. The GitHub Actions workflow starts
 a disposable PostgreSQL 16 service for these tests.

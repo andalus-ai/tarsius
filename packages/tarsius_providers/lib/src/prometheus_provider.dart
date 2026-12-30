@@ -15,6 +15,23 @@ class PrometheusProvider extends HttpTelemetryProvider
   @override
   Set<ProviderCapability> get capabilities => {ProviderCapability.metrics};
 
+  /// Uses Prometheus' experimental parse_query endpoint; no metric query runs.
+  @override
+  Future<QueryValidationResult> validateQuery(
+    QueryValidationRequest request,
+  ) {
+    if (request.kind != SignalKind.metrics) {
+      return Future.value(QueryValidationResult.unsupported(
+        'Prometheus validates metric expressions only.',
+      ));
+    }
+    return validateWithEndpoint(
+      '/api/v1/parse_query',
+      request.expression,
+      responseHasFormattedExpression: false,
+    );
+  }
+
   @override
   Future<void> probe() => getText('/-/healthy');
 

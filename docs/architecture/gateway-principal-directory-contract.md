@@ -1,9 +1,8 @@
 # Gateway Principal Directory Contract
 
-Status: G5 storage-neutral service contract with an optional PostgreSQL
-implementation in `packages/tarsius_gateway_postgres`. The package persists
-principals, exact identity links, role assignments and revisions; its database
-integration tests are pending CI verification.
+Status: G5 storage-neutral service contract with a verified optional PostgreSQL
+implementation in `packages/tarsius_gateway_postgres`. PostgreSQL 16 CI passes
+migration, formatting, analysis, and identity/directory integration tests.
 
 ## Responsibility and trust boundary
 
@@ -134,9 +133,10 @@ Every host directory adapter must prove:
 
 ## Delivery boundary
 
-The optional PostgreSQL package supplies a concrete adapter and versioned
-migration for the directory SPI. G5's production readiness still requires
-passing database conformance tests, host operational configuration, and a
-documented revocation guarantee. Keep database choices and host-specific
-identity tables outside `tarsius_gateway`; the framework-neutral package must
-remain reusable.
+The optional PostgreSQL package supplies the concrete directory and resource
+store adapters with versioned migrations 001 and 002. Its PostgreSQL 16
+integration workflow passes. Host operational configuration, a measured
+cross-replica revocation guarantee, and production query-audit storage remain
+host responsibilities. Keep database choices and host-specific identity
+tables outside `tarsius_gateway`; the framework-neutral package must remain
+reusable.
