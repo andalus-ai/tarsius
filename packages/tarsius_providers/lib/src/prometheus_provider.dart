@@ -12,7 +12,8 @@ class PrometheusProvider extends HttpTelemetryProvider
   @override
   Set<ProviderCapability> get capabilities => {ProviderCapability.metrics};
 
-  /// Uses Prometheus' experimental parse_query endpoint; no metric query runs.
+  /// Uses Prometheus' documented formatting endpoint as a non-executing
+  /// PromQL syntax check. Unlike parse_query, format_query is not experimental.
   @override
   Future<QueryValidationResult> validateQuery(
     QueryValidationRequest request,
@@ -23,9 +24,9 @@ class PrometheusProvider extends HttpTelemetryProvider
       ));
     }
     return validateWithEndpoint(
-      '/api/v1/parse_query',
+      '/api/v1/format_query',
       request.expression,
-      responseHasFormattedExpression: false,
+      responseHasFormattedExpression: true,
     );
   }
 
