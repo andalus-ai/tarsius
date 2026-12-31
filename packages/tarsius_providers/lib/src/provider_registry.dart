@@ -5,10 +5,18 @@ import 'errors.dart';
 /// Resolves providers by id, or by capability using the `@metrics`, `@logs`,
 /// `@traces` aliases (first registered provider wins = "primary").
 class ProviderRegistry {
-  ProviderRegistry(Iterable<TelemetryProvider> providers)
-    : _providers = List.unmodifiable(providers);
+  ProviderRegistry(
+    Iterable<TelemetryProvider> providers, {
+    QueryValidationCache? validationCache,
+  })  : _providers = List.unmodifiable(providers),
+        validationCache = validationCache ?? QueryValidationCache();
 
   final List<TelemetryProvider> _providers;
+
+  /// Registry-scoped cache; clear it after provider configuration changes.
+  final QueryValidationCache validationCache;
+
+  void clearValidationCache() => validationCache.clear();
 
   List<TelemetryProvider> get all => _providers;
 
@@ -80,7 +88,12 @@ class ProviderRegistry {
     try {
       // Keep the optional capability's static type: TelemetryProvider does not
       // itself declare validateQuery.
-      return await (provider as QueryValidationProvider).validateQuery(request);
+      return await validationCache.validate(
+        providerId: provider.config.id,
+        request: request,
+        validate: () =>
+            (provider as QueryValidationProvider).validateQuery(request),
+      );
     } catch (_) {
       // Do not forward arbitrary adapter exceptions: they may contain URLs,
       // credentials, request payloads or other sensitive backend details.
