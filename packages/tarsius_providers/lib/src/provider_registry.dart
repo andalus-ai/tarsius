@@ -1,6 +1,7 @@
 import 'package:tarsius_core/tarsius_core.dart';
 
 import 'errors.dart';
+import 'query_validation_cache.dart';
 
 /// Resolves providers by id, or by capability using the `@metrics`, `@logs`,
 /// `@traces` aliases (first registered provider wins = "primary").
