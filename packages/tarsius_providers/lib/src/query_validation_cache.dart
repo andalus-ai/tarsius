@@ -30,6 +30,7 @@ class QueryValidationCache {
   final LinkedHashMap<String, _CacheEntry> _entries =
       LinkedHashMap<String, _CacheEntry>();
   final Map<String, Future<QueryValidationResult>> _inFlight = {};
+  int _generation = 0;
 
   int get length {
     _purgeExpired();
@@ -53,6 +54,7 @@ class QueryValidationCache {
     final pending = _inFlight[key];
     if (pending != null) return pending;
 
+    final generation = _generation;
     final future = validate();
     _inFlight[key] = future;
     try {
@@ -63,7 +65,7 @@ class QueryValidationCache {
         QueryValidationStatus.unsupported ||
         QueryValidationStatus.unavailable => null,
       };
-      if (ttl != null) {
+      if (ttl != null && generation == _generation) {
         _entries[key] = _CacheEntry(
           result: result,
           expiresAt: _clock().add(ttl),
@@ -79,9 +81,10 @@ class QueryValidationCache {
   }
 
   void clear() {
+    _generation++;
     _entries.clear();
-    // In-flight requests are allowed to finish for their existing callers,
-    // but are not retained as completed cache entries after this call.
+    // Existing callers still receive their result, but a request started
+    // before clear() cannot repopulate the cache afterward.
   }
 
   void _purgeExpired() {
