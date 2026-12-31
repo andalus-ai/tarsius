@@ -11,6 +11,7 @@ export 'src/prometheus_provider.dart';
 export 'src/provider_execution_context.dart';
 export 'src/provider_factory.dart';
 export 'src/provider_registry.dart';
+export 'src/query_validation_cache.dart';
 export 'src/simulated_provider.dart';
 export 'src/tempo_provider.dart';
 export 'src/traceql_validator.dart';
