@@ -64,6 +64,21 @@ The callback returns `QueryValidationResult`; syntax errors map to
 `unavailable`. The adapter never sends validation expressions to Tempo's
 `/api/search` endpoint.
 
+## Query validation caching
+
+Each `ProviderRegistry` owns a bounded in-memory validation cache by default.
+Definitive `valid` results are cached for five minutes and `invalid` results
+for thirty seconds; the cache is capped at 256 entries and uses least-recently
+used eviction. Concurrent identical validations are coalesced.
+
+`unsupported` and `unavailable` outcomes are never cached. This is
+intentional: an endpoint may become available after a backend upgrade, and a
+temporary outage or authorization change must not be treated as permanent.
+Provider capability is therefore checked by the live adapter endpoint rather
+than inferred from a cached version string. Call
+`ProviderRegistry.clearValidationCache()` after changing provider configuration.
+The cache is process-local, registry-local, and never persists query text.
+
 ## Request-scoped HTTP cancellation
 
 Prometheus, Loki and Tempo expose context-aware query methods accepting
