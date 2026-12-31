@@ -76,13 +76,14 @@ class QueryValidationCache {
       }
       return result;
     } finally {
-      _inFlight.remove(key);
+      if (identical(_inFlight[key], future)) _inFlight.remove(key);
     }
   }
 
   void clear() {
     _generation++;
     _entries.clear();
+    _inFlight.clear();
     // Existing callers still receive their result, but a request started
     // before clear() cannot repopulate the cache afterward.
   }
